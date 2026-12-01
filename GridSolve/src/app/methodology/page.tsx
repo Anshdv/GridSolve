@@ -15,6 +15,8 @@ import {
   monthSpan,
   nearestMonth,
 } from "@/lib/energization";
+import { EIA_PLANT_COST, EIA_PLANTS } from "@/lib/onsiteCost";
+import { PROCESS_CLOCK_CHECKED, PROCESS_CLOCKS } from "@/lib/processClock";
 import { pageMetadata, seoKeywords } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -49,9 +51,8 @@ export default function Methodology() {
           Interconnection queue model methodology
         </h1>
         <p className="mt-4 max-w-[70ch] text-[15.5px] leading-relaxed text-neutral-400 [text-wrap:pretty]">
-          How GridSolve predicts interconnection queue withdrawals, validates
-          the survival model by region, and computes withdrawal-adjusted
-          deliverable capacity.
+          How GridSolve applies observed withdrawal rates, checks the survival
+          model by region, and computes withdrawal-adjusted queue megawatts.
         </p>
         <p className="mt-5 max-w-[70ch] text-[15.5px] leading-relaxed text-neutral-300 [text-wrap:pretty]">
           This page shows exactly where the model is strong, where it&apos;s
@@ -104,9 +105,9 @@ export default function Methodology() {
             typically interconnect through a separate process at PacifiCorp
             and most utilities, governed by different tariffs and study
             procedures than the generation queue this model is trained on.
-            GridSolve&apos;s output — deliverable capacity per substation — is a
-            proxy for where headroom is likely to exist, not a load
-            interconnection study.
+            Adjusted megawatts are the generation queue after the observed
+            withdrawal rate. They are not spare capacity for a new load, and
+            this page does not describe a load interconnection study.
           </p>
         </Section>
 
@@ -221,8 +222,9 @@ export default function Methodology() {
             <li>
               <span className="text-neutral-200">Scale (30%)</span> — how much
               MW has queued at this substation, log-scaled against the
-              nation&apos;s busiest sites. Heavy queue activity is
-              evidence that real transmission-scale capacity exists here.
+              nation&apos;s busiest sites. Heavy queue activity is the proxy
+              this dataset has for a busy transmission point. It is not a
+              hosting-capacity measurement.
             </li>
             <li>
               <span className="text-neutral-200">Phantom (20%)</span> — the
@@ -365,7 +367,7 @@ export default function Methodology() {
           </p>
         </Section>
 
-        <Section title="Load screen">
+        <Section title="Your load against this queue">
           <p>
             The explorer can hold a load against a substation. You enter a
             target in MW and, optionally, on-site generation in MW. Net grid
@@ -374,26 +376,80 @@ export default function Methodology() {
             withdrawal-adjusted MW.
           </p>
           <p className="mt-3">
-            The screening cost multiplies the historical $/kW figure by the
-            net MW (and, on a second line, by the full target, labeled grid
-            only). When the substation has its own study median, that median
-            is used. When it does not, the screen uses the median of studied
-            substations in the same region and says so. On-site MW changes
-            how much grid load is priced. It is not a design or a price for
-            the on-site plant.
+            The historical upgrade cost multiplies the $/kW figure by the
+            net MW, and again by the full target. When the substation has its
+            own study median, that median is used. When it does not, the
+            screen uses the median of studied substations in the same region
+            and says so. On-site MW reduces the grid MW that historical cost
+            is applied to.
+          </p>
+          <p className="mt-3">
+            The same on-site MW is also priced at EIA&apos;s{" "}
+            {EIA_PLANT_COST.year} national average construction cost for plants
+            that were installed that year:{" "}
+            {EIA_PLANTS.map(
+              (plant) =>
+                `${plant.label} $${plant.usdPerKw.toLocaleString()}/kW`
+            ).join(", ")}
+            . {EIA_PLANT_COST.source} Those averages are not a design for the
+            site, and they do not include the cost of interconnecting the
+            plant.
           </p>
           <p className="mt-3">
             The same two inputs apply to every column in compare, and they
             are written into the page URL as <span className="font-mono text-neutral-300">mw</span> and{" "}
             <span className="font-mono text-neutral-300">onsite</span> so a
             link reopens the screen. Diligence CSV exports include the
-            resulting net MW, shortfall, and screening cost.
+            resulting net MW, shortfall, and historical upgrade cost.
           </p>
           <p className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/[0.06] p-4 text-amber-200/90">
             This is arithmetic on generation-queue MW and historical upgrade
             cost. It is not a load interconnection study, and adjusted MW is
             not unused headroom at a substation with an empty queue.
           </p>
+        </Section>
+
+        <Section title="Your study file">
+          <p>
+            The Diligence plan can read a CSV of your own study results. A row
+            needs a substation name and either cost per kW or a total cost in
+            dollars. An in-service date is optional, written as a year, a
+            year and month, or a full date. The file stays in the browser
+            session. It is not sent to GridSolve. A row appears on the
+            substation whose name matches.
+          </p>
+        </Section>
+
+        <Section title="Generation cluster clock">
+          <p>
+            Next to the completed-generator band, each region shows the
+            generation interconnection calendar that was posted when this page
+            was checked ({PROCESS_CLOCK_CHECKED}). It is the operator&apos;s
+            process clock for new generation requests. It is not a date for a
+            large load.
+          </p>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.02]">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-neutral-500">
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Region</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Calendar</th>
+                </tr>
+              </thead>
+              <tbody>
+                {PROCESS_CLOCKS.map((row) => (
+                  <tr key={row.region} className="border-b border-white/5 last:border-0">
+                    <td className="whitespace-nowrap px-3 py-2.5 align-top text-neutral-200 sm:px-4">
+                      {row.region}
+                    </td>
+                    <td className="px-3 py-2.5 text-neutral-400 sm:px-4">
+                      {row.summary}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Section>
 
         <Section title="Time from request to operation">

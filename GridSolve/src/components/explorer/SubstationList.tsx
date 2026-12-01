@@ -120,7 +120,7 @@ export default function SubstationList({
                   {s.hasActiveQueue ? (
                     <>
                       {mw(s.queuedMw)} queued <span className="text-neutral-600">→</span>{" "}
-                      <span className="text-neutral-300">{mw(s.adjustedMw)} likely real</span>
+                      <span className="text-neutral-300">{mw(s.adjustedMw)} adjusted</span>
                       {s.medianNetworkCostPerKw != null && (
                         <> · ${Math.round(s.medianNetworkCostPerKw)}/kW</>
                       )}

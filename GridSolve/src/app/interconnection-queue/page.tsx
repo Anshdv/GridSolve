@@ -50,12 +50,12 @@ export default function QueuePage() {
             </h1>
             <p className="mt-6 max-w-2xl text-[17px] leading-relaxed text-neutral-400 [text-wrap:pretty]">
               The U.S. interconnection queue holds terawatts of proposed
-              generation. GridSolve predicts which projects drop out and maps
-              the{" "}
+              generation. GridSolve applies each region&apos;s observed
+              withdrawal rate and maps the{" "}
               <span className="text-neutral-100">
-                withdrawal-adjusted capacity
+                adjusted megawatts
               </span>{" "}
-              the model treats as still in the queue.
+              that rate leaves in the active queue.
             </p>
             <dl className="mt-12 grid max-w-3xl grid-cols-3 gap-6 border-t border-white/10 pt-8">
               <div>
@@ -93,9 +93,8 @@ export default function QueuePage() {
               <span className="text-neutral-100">interconnection queue</span> —
               an ordered backlog of proposed generators, storage, and hybrid
               projects seeking a grid connection. Projects move through
-              feasibility, system impact, and facility studies. Capacity shown
-              on utility hosting maps often assumes every queued project will
-              succeed.
+              feasibility, system impact, and facility studies. The queue total
+              counts projects that later withdraw.
             </p>
             <p className="mt-3">
               Lawrence Berkeley National Laboratory&apos;s Queued Up research
@@ -113,37 +112,33 @@ export default function QueuePage() {
               <span className="text-neutral-100">
                 interconnection queue prediction
               </span>
-              , speculative megawatts get treated as firm capacity. A
-              substation that looks full may have headroom once likely
-              withdrawals are removed. One that looks open may be stuck in
-              cluster studies for years.
+              , the raw queue treats speculative megawatts as firm. Removing
+              the observed withdrawal share changes which substations look
+              busy. An empty queue is not spare capacity.
             </p>
             <p className="mt-3">
-              Large loads usually interconnect through a separate utility
-              process. Deliverable generation-queue capacity is still a strong
-              signal of where grid headroom is likely to exist — a practical
-              input before a{" "}
+              Large loads interconnect through a separate utility process.
+              Adjusted megawatts are generation the withdrawal rate leaves in
+              the queue. They are one input a{" "}
               <span className="text-neutral-100">
                 data center interconnection
               </span>{" "}
-              study.
+              study can be read against, and they are not that study.
             </p>
           </Section>
 
           <Section title="How GridSolve scores a substation">
             <p>
-              A Cox survival model is fit on historical
-              generation-interconnection projects. Each active project gets a
-              withdrawal probability from attributes knowable near queue entry:
-              cluster studies, service type, technology, and the regional base
-              rate.
+              Adjusted megawatts use the observed withdrawal rate for the
+              region, applied to the active queue at the substation. Likely
+              withdraw MW is that share. Subtracting it from queued megawatts
+              leaves adjusted MW.
             </p>
             <p className="mt-3">
-              Those probabilities roll up to{" "}
-              <span className="text-neutral-100">likely withdraw MW</span>.
-              Subtracting them from queued megawatts yields{" "}
-              <span className="text-neutral-100">adjusted available MW</span>,
-              ranked by the GridSolve Site Score.
+              A Cox survival model is fit on historical generation projects and
+              checked by region. Its concordance is the caveat on a ranking.
+              The megawatt figure uses the observed rate, including where the
+              model is weak.
             </p>
             <p className="mt-3">
               The{" "}
@@ -174,11 +169,11 @@ export default function QueuePage() {
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(80%_120%_at_50%_120%,rgba(61,123,255,0.2),transparent_60%)]" />
             <div className="relative px-8 py-10 text-center">
               <h2 className="font-display text-2xl font-semibold tracking-tight text-white [text-wrap:balance]">
-                See which substations still have room.
+                See the queue after the withdrawal rate.
               </h2>
               <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-neutral-400">
-                Ranked by megawatts that are likely to remain — not by what the
-                queue claims.
+                Ranked by adjusted megawatts, the active queue minus the
+                regional withdrawal share.
               </p>
               <Link
                 href="/explorer"

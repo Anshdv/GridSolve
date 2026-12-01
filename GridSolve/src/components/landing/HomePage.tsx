@@ -44,8 +44,8 @@ export default function HomePage() {
 /* --------------------------------------------------------------- Hero */
 
 function Hero({ canAnimate }: { canAnimate: boolean }) {
-  const line1 = "Where data centers".split(" ");
-  const line2 = "can still find room.".split(" ");
+  const line1 = "Queue megawatts,".split(" ");
+  const line2 = "after withdrawals.".split(" ");
 
   return (
     <section className="grid-bg relative border-b border-white/[0.06]">
@@ -81,12 +81,12 @@ function Hero({ canAnimate }: { canAnimate: boolean }) {
             transition={{ duration: 0.7, ease: EASE, delay: canAnimate ? 0.7 : 0 }}
             className="mt-7 max-w-xl text-[17px] leading-relaxed text-neutral-400"
           >
-            GridSolve applies{" "}
-            <span className="text-neutral-200">interconnection queue prediction</span>{" "}
-            to re-score {datasetStats.total.toLocaleString()} U.S. substations by{" "}
-            <span className="text-neutral-200">withdrawal-adjusted capacity</span>{" "}
-            — the grid interconnection megawatts likely to remain once dead queue
-            projects drop out.
+            GridSolve applies each region&apos;s observed withdrawal rate to the
+            generation queue at{" "}
+            <span className="text-neutral-200">
+              {datasetStats.total.toLocaleString()} substations
+            </span>
+            . Adjusted megawatts are what that rate leaves in the queue.
           </motion.p>
 
           <motion.div
@@ -120,7 +120,7 @@ function Hero({ canAnimate }: { canAnimate: boolean }) {
           <div className="mt-3 flex items-center justify-between px-1 font-tele text-[11px] text-neutral-500">
             <span className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-[2px] bg-[var(--accent-bright)]" />
-              survives · deliverable
+              stays · adjusted queue
             </span>
             <span className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-[2px] bg-neutral-700" />
@@ -222,8 +222,7 @@ function Problem() {
           amount={0.5}
           className="max-w-3xl font-display text-[clamp(1.8rem,3.5vw,2.9rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-white [text-wrap:balance]"
         >
-          Utility hosting-capacity maps count dead queue projects as if they were
-          real.
+          The raw queue counts projects that will not be built.
         </Reveal>
 
         <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_1fr] lg:items-center">
@@ -232,9 +231,9 @@ function Problem() {
             className="space-y-5 text-[15.5px] leading-relaxed text-neutral-400"
           >
             <motion.p variants={revealItem}>
-              A developer looking at published capacity sees megawatts already
-              spoken for by speculative projects — most of which will never be
-              built. Promising sites look full; full sites look promising.
+              A raw queue total treats every active request as firm. Most of
+              that capacity withdraws before commercial operation. Queue length
+              and a utility hosting-capacity map measure different things.
             </motion.p>
             <motion.p variants={revealItem}>
               Lawrence Berkeley National Laboratory finds roughly{" "}
@@ -243,13 +242,11 @@ function Problem() {
               commercial operation.
             </motion.p>
             <motion.p variants={revealItem}>
-              In this data, GridSolve&apos;s model estimates a base withdrawal rate
-              of <span className="text-neutral-200">{withdrawalPct}%</span>.
-              The two numbers measure different things: LBNL&apos;s covers every
-              project that has ever entered a queue, while ours applies each
-              region&apos;s observed withdrawal rate to the projects active today,
-              weighted by capacity. Adjust for that, and the map of where the
-              model still sees room looks very different.
+              In this data, the capacity-weighted withdrawal share is{" "}
+              <span className="text-neutral-200">{withdrawalPct}%</span>.
+              LBNL&apos;s figure covers projects that have ever entered a queue.
+              GridSolve applies each region&apos;s observed withdrawal rate to
+              the projects active today, weighted by capacity.
             </motion.p>
           </RevealGroup>
 
@@ -326,8 +323,8 @@ function WithdrawalBar() {
         </div>
 
         <p className="mt-4 text-[11px] leading-relaxed text-neutral-400">
-          Modeled remainder after the withdrawal estimate. Not power a utility
-          has confirmed.
+          Queued megawatts left after the observed withdrawal rate. A utility
+          has not confirmed this power.
         </p>
       </div>
     </Reveal>
@@ -339,18 +336,18 @@ function WithdrawalBar() {
 const STEPS = [
   {
     n: "01",
-    t: "Model the queue",
-    d: "A survival model is fit on historical interconnection projects — who withdrew, when, and why.",
+    t: "Read the queue",
+    d: "Active generation and storage requests, grouped at the substation, from LBNL's queue file.",
   },
   {
     n: "02",
-    t: "Predict withdrawals",
-    d: "Each active project gets a withdrawal probability from its cluster, service type, and technology.",
+    t: "Apply the observed rate",
+    d: "Each region's rate is the share of resolved capacity that withdrew. The megawatts on the map use that rate.",
   },
   {
     n: "03",
-    t: "Re-score capacity",
-    d: "Published capacity is discounted by expected withdrawals to yield deliverable megawatts per substation.",
+    t: "Check the survival model",
+    d: "A Cox model is scored by region. Its concordance says how much to trust a ranking there. It does not replace the observed rate.",
   },
 ];
 
@@ -363,7 +360,7 @@ function HowItWorks() {
           amount={0.5}
           className="max-w-2xl font-display text-[clamp(1.7rem,3vw,2.5rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-white"
         >
-          From a clogged queue to deliverable megawatts, in three passes.
+          From the raw queue to an adjusted megawatt figure.
         </Reveal>
 
         <RevealGroup
@@ -498,11 +495,11 @@ function FinalCta() {
         className="relative mx-auto max-w-3xl px-6 py-28 text-center md:py-36"
       >
         <h2 className="font-display text-[clamp(2rem,4.5vw,3.4rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-white [text-wrap:balance]">
-          See which substations still have room.
+          See the queue after the withdrawal rate.
         </h2>
         <p className="mx-auto mt-5 max-w-xl text-[16px] leading-relaxed text-neutral-400">
-          Explore substations nationwide ranked by capacity the model treats
-          as still available after estimated withdrawals.
+          Substations ranked by adjusted megawatts: active generation minus
+          the regional withdrawal share.
         </p>
         <p className="mx-auto mt-3 max-w-lg text-[12px] leading-relaxed text-neutral-400">
           GridSolve provides modeled estimates for planning only — not

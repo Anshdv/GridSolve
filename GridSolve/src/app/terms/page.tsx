@@ -6,7 +6,7 @@ export const metadata = {
   alternates: { canonical: "/terms" },
 };
 
-const LAST_UPDATED = "October 27, 2026";
+const LAST_UPDATED = "November 30, 2026";
 
 export default function TermsPage() {
   return (
@@ -45,9 +45,9 @@ export default function TermsPage() {
 
       <LegalSection title="3. The Service">
         <p>
-          GridSolve provides analytical tools and modeled estimates related to
-          electric grid interconnection capacity, queue dynamics, and substation
-          suitability. Outputs are derived from third-party datasets, statistical
+          GridSolve provides analytical tools and estimates of generation-queue
+          withdrawals, historical network-upgrade cost, and related substation
+          screens. Outputs are derived from third-party datasets, statistical
           models, and assumptions documented in our methodology.
         </p>
         <p>

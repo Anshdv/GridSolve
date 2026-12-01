@@ -2,10 +2,10 @@
 // (e.g. https://grid-solve.com). On Vercel, VERCEL_URL is used as a fallback.
 export const siteConfig = {
   name: "GridSolve",
-  title: "GridSolve — Interconnection Queue Prediction for Data Center Site Selection",
+  title: "GridSolve — Withdrawal-Adjusted Interconnection Queue",
   description:
-    "Predict which grid interconnection queue projects will withdraw and find substations with deliverable capacity. Withdrawal-adjusted interconnection intelligence for data center developers nationwide.",
-  tagline: "Where data centers can actually get power",
+    "Discount the U.S. generation interconnection queue by each region's observed withdrawal rate. Adjusted megawatts, historical upgrade cost, and a regional check on the survival model.",
+  tagline: "The queue, after withdrawals",
 } as const;
 
 /** Primary and long-tail keywords for metadata and content targeting. */
@@ -39,22 +39,22 @@ export const siteFaqs: FaqItem[] = [
   {
     question: "What is interconnection queue prediction?",
     answer:
-      "Interconnection queue prediction estimates which active queue projects are likely to withdraw before reaching commercial operation. GridSolve uses a Cox survival model trained on historical interconnection projects to assign withdrawal probabilities based on cluster studies, technology, service type, and queue position — then discounts substation capacity by expected withdrawals.",
+      "The megawatts on the map use each region's observed withdrawal rate, applied to the generation projects active at that substation. A separate Cox survival model estimates which project traits raise or lower withdrawal odds. Its concordance is published by region, because that check is stronger in some regions than others. The rate on the map is observed history, not that model's output.",
   },
   {
     question: "How does GridSolve help data center developers?",
     answer:
-      "Data center developers need to know where grid power is realistically available, not just what hosting-capacity maps claim. GridSolve re-scores 4,600+ U.S. substations by withdrawal-adjusted deliverable megawatts — capacity that remains after likely queue withdrawals — so developers can prioritize sites with real interconnection headroom.",
+      "GridSolve shows, at 4,600+ substations, how much of the active generation queue the regional withdrawal rate leaves in place, plus the historical network-upgrade cost where a study exists and a county-level hazard score. That is a screen of the generation queue. A data-center load connects under a separate utility process, and this product does not show hosting capacity.",
   },
   {
     question: "Does GridSolve predict data center interconnection requests?",
     answer:
-      "GridSolve models generation-interconnection queue projects (solar, wind, storage, and similar), not large-load or data-center interconnection requests, which follow separate utility tariffs. Deliverable capacity per substation is a proxy for where grid headroom is likely to exist — not a load interconnection study.",
+      "No. GridSolve covers generation and storage requests in the interconnection queue. Large-load and data-center requests follow separate utility tariffs and are not in this model. Adjusted megawatts are generation the withdrawal rate leaves in the queue.",
   },
   {
     question: "What is withdrawal-adjusted interconnection capacity?",
     answer:
-      "Withdrawal-adjusted capacity is the megawatts at a substation that are likely to remain deliverable after speculative queue projects withdraw. GridSolve subtracts each active project's predicted withdrawal share from queued megawatts to produce adjusted available capacity — a more realistic view than raw hosting-capacity figures.",
+      "Withdrawal-adjusted megawatts equal the active queued generation at a substation minus that queue times the observed withdrawal rate. The rate comes from resolved projects in the same region. The result is a smaller queue total. It is not hosting capacity and not megawatts a utility has offered to a new load.",
   },
   {
     question: "What data sources does GridSolve use?",
@@ -74,7 +74,7 @@ export const pageMetadata = {
   interconnectionQueue: {
     title: "Interconnection Queue Prediction & Grid Interconnection Data",
     description:
-      "Understand the U.S. interconnection queue, predict project withdrawals, and find substations with deliverable grid capacity. GridSolve applies survival modeling to interconnection queue data for data center and generation developers.",
+      "How the U.S. generation interconnection queue is discounted by observed regional withdrawal rates, and how GridSolve's survival model is checked by ISO and RTO.",
     alternates: { canonical: "/interconnection-queue" },
   },
   faqs: {
@@ -86,7 +86,7 @@ export const pageMetadata = {
   methodology: {
     title: "Interconnection Queue Model & Withdrawal Prediction Methodology",
     description:
-      "How GridSolve predicts interconnection queue withdrawals with a Cox survival model, validates by ISO/RTO region, and computes withdrawal-adjusted deliverable capacity at 4,600+ substations nationwide.",
+      "How GridSolve applies observed regional withdrawal rates, checks a Cox survival model by ISO and RTO, and computes withdrawal-adjusted queue megawatts at 4,600+ substations.",
     alternates: { canonical: "/methodology" },
   },
   about: {

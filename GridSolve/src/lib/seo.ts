@@ -27,7 +27,7 @@ export function webApplicationJsonLd() {
       "Interconnection queue withdrawal prediction",
       "Withdrawal-adjusted substation capacity scoring",
       "National interconnection queue data across 9 ISO/RTO regions",
-      "Data center site selection by deliverable megawatts",
+      "Historical interconnection upgrade cost by substation",
     ],
     offers: {
       "@type": "Offer",

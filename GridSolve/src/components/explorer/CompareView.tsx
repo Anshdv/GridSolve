@@ -29,6 +29,9 @@ import {
   type RegionalCostBand,
   type ScenarioDraft,
 } from "@/lib/scenario";
+import { matchStudy, type CustomerStudy } from "@/lib/customerStudy";
+import { EIA_PLANTS, plantCostUsd } from "@/lib/onsiteCost";
+import { processClockFor } from "@/lib/processClock";
 
 const EASE = [0.16, 1, 0.3, 1] as const; // ease-out-expo, same as the homepage
 const mw = (n: number) => `${Math.round(n).toLocaleString()} MW`;
@@ -51,8 +54,8 @@ type Metric = {
 const METRICS: Metric[] = [
   {
     key: "adjusted",
-    label: "Deliverable capacity",
-    unit: "likely-real MW",
+    label: "Adjusted queue",
+    unit: "MW after the withdrawal rate",
     better: "high",
     raw: (s) => (s.hasActiveQueue ? s.adjustedMw : null),
     fmt: (s) => (s.hasActiveQueue ? mw(s.adjustedMw) : "—"),
@@ -131,6 +134,7 @@ export default function CompareView({
   scenario,
   onScenarioChange,
   costBands,
+  studies = [],
 }: {
   items: ScoredSubstation[];
   terciles: [number, number];
@@ -142,6 +146,7 @@ export default function CompareView({
   scenario: ScenarioDraft;
   onScenarioChange: (next: ScenarioDraft) => void;
   costBands: Record<string, RegionalCostBand>;
+  studies?: CustomerStudy[];
 }) {
   const canAnimate = useCanAnimate();
 
@@ -181,8 +186,8 @@ export default function CompareView({
     },
     {
       key: "screenCost",
-      label: "Screening cost",
-      unit: "historical $/kW × net MW",
+      label: "Historical upgrade cost",
+      unit: "study $/kW × net MW",
       better: "low",
       raw: (s) => {
         const result = evaluateScenario(scenario, s, costBands[s.region]);
@@ -269,8 +274,13 @@ export default function CompareView({
           <div className="w-full max-w-sm">
             <LoadScenarioFields draft={scenario} onChange={onScenarioChange} />
           </div>
-          <p className="font-tele text-[10px] text-neutral-500">
-            Same load on every column. On-site MW is an offset, not a plant.
+          <p className="max-w-sm font-tele text-[10px] leading-relaxed text-neutral-500">
+            Same load on every column. On-site MW is an offset. EIA 2024
+            plant averages apply only to that offset:{" "}
+            {EIA_PLANTS.map(
+              (plant) => `${plant.label} $${plant.usdPerKw.toLocaleString()}/kW`
+            ).join(", ")}
+            .
           </p>
         </div>
         {items[0] &&
@@ -521,7 +531,40 @@ export default function CompareView({
               })}
             />
             <PrintRow
-              label="Load screen"
+              label="Cluster clock"
+              cells={items.map((s) => processClockFor(s.region)?.summary ?? "No calendar")}
+            />
+            <PrintRow
+              label="On-site plant cost"
+              cells={items.map(() => {
+                const onsite = Number(scenario.onsiteMw);
+                if (!Number.isFinite(onsite) || onsite <= 0) {
+                  return EIA_PLANTS.map(
+                    (plant) => `${plant.label} $${plant.usdPerKw.toLocaleString()}/kW`
+                  ).join("; ");
+                }
+                return EIA_PLANTS.map(
+                  (plant) =>
+                    `${plant.label} ${formatUsd(plantCostUsd(plant.usdPerKw, onsite))}`
+                ).join("; ");
+              })}
+            />
+            <PrintRow
+              label="Your study"
+              cells={items.map((s) => {
+                const study = matchStudy(studies, s);
+                if (!study) return "No matching row";
+                const cost =
+                  study.costPerKw != null
+                    ? `$${Math.round(study.costPerKw).toLocaleString()}/kW`
+                    : study.costUsd != null
+                      ? formatUsd(study.costUsd)
+                      : "no cost";
+                return `${cost}${study.inService ? `, in service ${study.inService}` : ""}`;
+              })}
+            />
+            <PrintRow
+              label="Your load against this queue"
               cells={items.map((s) => {
                 const result = evaluateScenario(scenario, s, costBands[s.region]);
                 if (result == null) return "No load entered.";

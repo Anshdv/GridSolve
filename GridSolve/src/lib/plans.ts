@@ -72,6 +72,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
     "Everything in Screening",
     "Risk, Combined, and four-site compare",
     "Printable site reports and CSV of the current filter",
+    "Your study cost and in-service date, kept in this browser",
     "Named contact; extra seats by request",
   ],
 };
@@ -107,6 +108,10 @@ export const PLAN_COMPARISON: {
   {
     label: "Print / CSV",
     values: { free: "—", monthly: "—", yearly: "Reports + filtered CSV" },
+  },
+  {
+    label: "Your study file",
+    values: { free: "—", monthly: "—", yearly: "CSV, this browser only" },
   },
   {
     label: "License",

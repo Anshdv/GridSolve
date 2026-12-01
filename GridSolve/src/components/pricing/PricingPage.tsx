@@ -41,10 +41,11 @@ export default function PricingPage() {
           Screening is a sprint. Diligence is the license.
         </h1>
         <p className="mt-4 max-w-[68ch] text-[15.5px] leading-relaxed text-neutral-400 [text-wrap:pretty]">
-          A data-center POI call can be a nine-figure decision. GridSolve is
-          withdrawal-adjusted screening — not a utility study. Sample shows the
-          instrument. Screening ($3,000/mo) is month-to-month while a site is
-          in play. Diligence ($30,000/yr) is what you print and attach.
+          GridSolve discounts the generation queue by each region&apos;s
+          observed withdrawal rate. Sample shows the instrument. Screening
+          ($3,000/mo) is month-to-month while a site is in play. Diligence
+          ($30,000/yr) is the printout for an internal memo. None of the plans
+          is a utility study.
           Checkout is not live; access is assigned by signed-in email.
         </p>
 

@@ -76,6 +76,13 @@ import {
   writeScenarioSearch,
   type ScenarioDraft,
 } from "@/lib/scenario";
+import {
+  clearStudies,
+  loadStudies,
+  parseStudyCsv,
+  saveStudies,
+  type CustomerStudy,
+} from "@/lib/customerStudy";
 
 const MAP_STYLE = "https://tiles.openfreemap.org/styles/dark";
 const LIST_RENDER_LIMIT = 250;
@@ -210,6 +217,8 @@ export default function Explorer() {
   const [panelPct, setPanelPct] = useState(PANEL_DEFAULT_PCT);
   const [scenario, setScenario] = useState<ScenarioDraft>(EMPTY_SCENARIO);
   const [scenarioReady, setScenarioReady] = useState(false);
+  const [studies, setStudies] = useState<CustomerStudy[]>([]);
+  const [studyError, setStudyError] = useState<string | null>(null);
   const [mapCursor, setMapCursor] = useState("");
   const [hoverId, setHoverId] = useState<string | null>(null);
   const router = useRouter();
@@ -257,6 +266,7 @@ export default function Explorer() {
     const params = new URLSearchParams(window.location.search);
     setScenario(scenarioFromSearch(params));
     setScenarioReady(true);
+    setStudies(loadStudies());
   }, []);
 
   useEffect(() => {
@@ -501,6 +511,21 @@ export default function Explorer() {
         ? prev
         : [...prev, id]
     );
+  }
+
+  function onStudyText(text: string) {
+    const parsed = parseStudyCsv(text);
+    setStudyError(parsed.error);
+    if (!parsed.error) {
+      setStudies(parsed.rows);
+      saveStudies(parsed.rows);
+    }
+  }
+
+  function onStudyClear() {
+    setStudies([]);
+    setStudyError(null);
+    clearStudies();
   }
 
   function exportPrint() {
@@ -868,6 +893,11 @@ export default function Explorer() {
                   scenario={scenario}
                   onScenarioChange={setScenario}
                   costBand={selected ? costBands[selected.region] : undefined}
+                  studies={plan.canExport ? studies : []}
+                  studyError={studyError}
+                  canAddStudy={plan.canExport}
+                  onStudyText={onStudyText}
+                  onStudyClear={onStudyClear}
                 />
               </div>
             )}
@@ -940,6 +970,7 @@ export default function Explorer() {
                       ? costBands[teaserSelected.region]
                       : undefined
                   }
+                  canAddStudy={false}
                 />
               </div>
             )}
@@ -970,6 +1001,7 @@ export default function Explorer() {
           scenario={scenario}
           onScenarioChange={setScenario}
           costBands={costBands}
+          studies={studies}
         />
       )}
     </main>

@@ -47,23 +47,24 @@ export default function About() {
 
         <Section title="What we build">
           <p>
-            Most of the capacity in U.S. interconnection queues withdraws before
-            it is built, but the queue counts it as real. GridSolve predicts
-            which projects will withdraw and re-scores{" "}
+            Most capacity in U.S. interconnection queues withdraws before it
+            is built. GridSolve applies each region&apos;s observed withdrawal
+            rate to the active generation queue at{" "}
             <span className="text-neutral-200">
               {datasetStats.total.toLocaleString("en-US")} substations
-            </span>{" "}
-            by the megawatts likely to remain — alongside the historical cost to
-            connect and the natural-hazard risk at each site, on one screen.
+            </span>
+            , and shows the historical network-upgrade cost and a county-level
+            hazard score on the same screen.
           </p>
         </Section>
 
         <Section title="Who we are">
           <p>
             <span className="text-neutral-200">Ansh Devlekar</span> — Founder
-            and CEO, {entity}. GridSolve started as a project to answer one
-            question developers keep asking: where can a data center actually
-            get power? It now runs as a commercial product under {entity}.
+            and CEO, {entity}. GridSolve started from a question developers
+            keep asking: where can a data center get power? The product screens
+            the generation queue. A load interconnection is a separate utility
+            process. It now runs as a commercial product under {entity}.
           </p>
         </Section>
 

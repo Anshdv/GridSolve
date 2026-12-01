@@ -24,6 +24,10 @@ import { AxisBadges } from "./AxisBadges";
 import QuadrantChart from "./QuadrantChart";
 import { PrintFooter, PrintHeader } from "./PrintChrome";
 import LoadScenarioFields from "./LoadScenarioFields";
+import StudyFile from "./StudyFile";
+import { matchStudy, type CustomerStudy } from "@/lib/customerStudy";
+import { EIA_PLANT_COST, EIA_PLANTS, plantCostUsd } from "@/lib/onsiteCost";
+import { PROCESS_CLOCK_CHECKED, processClockFor } from "@/lib/processClock";
 import {
   monthSpan,
   nearestMonth,
@@ -53,6 +57,11 @@ export default function DetailPanel({
   scenario,
   onScenarioChange,
   costBand,
+  studies = [],
+  studyError = null,
+  canAddStudy = false,
+  onStudyText,
+  onStudyClear,
 }: {
   s: ScoredSubstation;
   terciles: [number, number];
@@ -65,6 +74,11 @@ export default function DetailPanel({
   scenario: ScenarioDraft;
   onScenarioChange: (next: ScenarioDraft) => void;
   costBand?: RegionalCostBand;
+  studies?: CustomerStudy[];
+  studyError?: string | null;
+  canAddStudy?: boolean;
+  onStudyText?: (text: string) => void;
+  onStudyClear?: () => void;
 }) {
   const scoreOf = useExplorerScore();
   const result = s.scoreResult;
@@ -73,6 +87,8 @@ export default function DetailPanel({
   const hazards = hazardReadings(s);
   const scenarioEval = evaluateScenario(scenario, s, costBand);
   const scenarioResult = typeof scenarioEval === "string" ? null : scenarioEval;
+  const study = canAddStudy ? matchStudy(studies, s) : null;
+  const clock = processClockFor(s.region);
   return (
     <div className="border-t border-white/5 bg-white/[0.02] px-5 py-4">
       <div className="flex items-start justify-between gap-3">
@@ -341,11 +357,11 @@ export default function DetailPanel({
         {s.hasActiveQueue ? (
           <>
             <p className="text-[11px] leading-relaxed text-neutral-500">
-              Of {mw(s.queuedMw)} queued here, roughly{" "}
-              <span className="text-neutral-300">{mw(s.likelyWithdrawMw)}</span>{" "}
-              sits behind projects that historically withdraw, leaving about{" "}
-              <span className="text-neutral-300">{mw(s.adjustedMw)}</span>{" "}
-              likely real.
+              Of {mw(s.queuedMw)} queued here, the withdrawal rate removes about{" "}
+              <span className="text-neutral-300">{mw(s.likelyWithdrawMw)}</span>,
+              leaving{" "}
+              <span className="text-neutral-300">{mw(s.adjustedMw)}</span> in
+              the adjusted queue.
             </p>
             <StackedBar
               queued={s.queuedMw}
@@ -355,7 +371,7 @@ export default function DetailPanel({
             <div className="mt-2 flex items-center justify-between text-[11px] text-neutral-500">
               <span>
                 {mw(s.queuedMw)} queued <span className="text-neutral-600">→</span>{" "}
-                <span className="text-neutral-300">{mw(s.adjustedMw)} likely real</span>
+                <span className="text-neutral-300">{mw(s.adjustedMw)} adjusted</span>
               </span>
               {s.avgWithdrawRate != null && (
                 <span>{pct(s.avgWithdrawRate)} avg. withdrawal</span>
@@ -369,10 +385,10 @@ export default function DetailPanel({
         )}
       </Section>
 
-      <Section title="Load screen">
+      <Section title="Your load against this queue">
         <p className="text-[11px] leading-relaxed text-neutral-500">
-          Withdrawal-adjusted generation MW against a load you enter. On-site
-          MW is an offset, not a plant design.
+          Compares a load you type with the adjusted generation queue. On-site
+          MW only reduces the grid MW in the arithmetic.
         </p>
         <div className="mt-2">
           <LoadScenarioFields draft={scenario} onChange={onScenarioChange} />
@@ -381,11 +397,50 @@ export default function DetailPanel({
           evaluation={scenarioEval}
           hasActiveQueue={s.hasActiveQueue}
         />
+        <OnsitePlants onsiteMw={scenarioResult?.onsiteMw ?? 0} />
       </Section>
 
-      <Section title="Time from request to operation">
+      <Section title="Completed generators, request to operation">
         <QueueTiming region={s.region} />
       </Section>
+
+      <Section title="Generation cluster clock">
+        <p className="text-[11px] leading-relaxed text-neutral-400">
+          {clock
+            ? clock.summary
+            : `No cluster calendar is stored for ${s.region}.`}
+        </p>
+        <p className="mt-2 text-[11px] leading-relaxed text-neutral-600">
+          Checked {PROCESS_CLOCK_CHECKED}. This is a generation-queue calendar,
+          not a date for a new load.
+          {clock?.url ? (
+            <>
+              {" "}
+              <a
+                href={clock.url}
+                className="text-neutral-400 underline decoration-white/20 underline-offset-2 hover:text-white"
+              >
+                Source
+              </a>
+              .
+            </>
+          ) : null}
+        </p>
+      </Section>
+
+      {canAddStudy && onStudyText && onStudyClear && (
+        <Section title="Your study">
+          <StudyFile
+            count={studies.length}
+            error={studyError}
+            onText={onStudyText}
+            onClear={onStudyClear}
+          />
+          {studies.length > 0 && (
+            <StudyReadout study={study} netMw={scenarioResult?.netMw ?? null} />
+          )}
+        </Section>
+      )}
 
       {/* Cost to connect */}
       <Section title="Cost to connect">
@@ -486,9 +541,9 @@ export default function DetailPanel({
             </h2>
             {s.hasActiveQueue ? (
               <p className="mt-1 text-sm">
-                Of {mw(s.queuedMw)} queued, roughly {mw(s.likelyWithdrawMw)} sits
-                behind projects that historically withdraw, leaving about{" "}
-                {mw(s.adjustedMw)} likely real.
+                Of {mw(s.queuedMw)} queued, the withdrawal rate removes about{" "}
+                {mw(s.likelyWithdrawMw)}, leaving {mw(s.adjustedMw)} in the
+                adjusted queue.
               </p>
             ) : (
               <p className="mt-1 text-sm">No active queue.</p>
@@ -496,16 +551,38 @@ export default function DetailPanel({
           </div>
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-black/50">
-              Load screen
+              Your load against this queue
             </h2>
             <p className="mt-1 text-sm">{printScenario(scenarioResult)}</p>
           </div>
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-black/50">
-              Time from request to operation
+              Completed generators, request to operation
             </h2>
             <p className="mt-1 text-sm">{printTiming(s.region)}</p>
+            <p className="mt-2 text-sm">
+              Cluster clock: {clock?.summary ?? "No calendar stored."} Checked{" "}
+              {PROCESS_CLOCK_CHECKED}. Generation queue, not a load date.
+            </p>
           </div>
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-black/50">
+              On-site plant cost
+            </h2>
+            <p className="mt-1 text-sm">{printOnsite(scenarioResult?.onsiteMw ?? 0)}</p>
+          </div>
+          {canAddStudy && (
+            <div>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-black/50">
+                Your study
+              </h2>
+              <p className="mt-1 text-sm">
+                {study
+                  ? studySentence(study, scenarioResult?.netMw ?? null)
+                  : "No matching row in the study file."}
+              </p>
+            </div>
+          )}
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-black/50">
               Cost to connect
@@ -563,7 +640,7 @@ function ScenarioReadout({
   if (evaluation == null) {
     return (
       <p className="mt-2 text-[11px] text-neutral-500">
-        Enter a target MW to see coverage and a screening cost.
+        Enter a target MW to compare it with the adjusted queue.
       </p>
     );
   }
@@ -585,7 +662,7 @@ function ScenarioReadout({
       {r.costPerKw != null && r.hybridUsd != null && r.gridOnlyUsd != null ? (
         <>
           <p className="text-[11px] leading-relaxed text-neutral-300">
-            Screening cost{" "}
+            Historical upgrade cost{" "}
             <span className="font-tele text-neutral-100">
               {formatUsd(r.hybridUsd)}
             </span>{" "}
@@ -597,15 +674,15 @@ function ScenarioReadout({
               : `No study here. Using the median of ${r.costN} studied substations in this region.`}
           </p>
           <p className="font-tele text-[11px] text-neutral-400">
-            Grid only {formatUsd(r.gridOnlyUsd)}
+            Full target {formatUsd(r.gridOnlyUsd)}
             <span className="text-neutral-600"> · </span>
-            With this on-site offset {formatUsd(r.hybridUsd)}
+            Net of on-site MW {formatUsd(r.hybridUsd)}
           </p>
         </>
       ) : (
         <p className="text-[11px] text-neutral-500">
-          No screening cost — this substation and its region have no study
-          median.
+          No historical upgrade cost — this substation and its region have no
+          study median.
         </p>
       )}
       <p className="text-[11px] leading-relaxed text-neutral-600">
@@ -618,15 +695,15 @@ function ScenarioReadout({
 
 function coverageSentence(r: ScenarioResult, hasActiveQueue: boolean): string {
   if (!hasActiveQueue) {
-    return "No active generation queue, so adjusted MW is 0. This screen does not see headroom that was never queued.";
+    return "No active generation queue, so adjusted MW is 0. An empty queue is not unused capacity.";
   }
   if (r.netMw === 0) {
     return "On-site MW covers the target. This screen assigns no grid load.";
   }
   if (r.covers) {
-    return `Adjusted ${mw(r.adjustedMw)} covers this net load, with ${mw(r.surplusMw)} still in the screen.`;
+    return `Adjusted queue is ${mw(r.adjustedMw)}, which is ${mw(r.surplusMw)} above this net load. That remainder is generation still in the queue, not capacity reserved for this load.`;
   }
-  return `Short ${mw(r.shortfallMw)} of the ${mw(r.netMw)} net load. Adjusted capacity is ${mw(r.adjustedMw)}.`;
+  return `Adjusted queue is ${mw(r.adjustedMw)}, which is ${mw(r.shortfallMw)} under this ${mw(r.netMw)} net load.`;
 }
 
 function QueueTiming({ region }: { region: string }) {
@@ -679,11 +756,11 @@ function printScenario(r: ScenarioResult | null): string {
       ? "On-site MW covers the target."
       : `Adjusted ${mw(r.adjustedMw)} covers ${mw(r.netMw)} net grid load.`;
   if (r.hybridUsd == null || r.costPerKw == null) {
-    return `${coverage} No screening cost.`;
+    return `${coverage} No historical upgrade cost.`;
   }
   const basis =
     r.costBasis === "regional" ? "regional median" : "substation median";
-  return `${coverage} Screening cost ${formatUsd(r.hybridUsd)} (${formatCostPerKw(r.costPerKw)}, ${basis}). Grid only ${formatUsd(r.gridOnlyUsd ?? 0)}. Not a load study.`;
+  return `${coverage} Historical upgrade cost ${formatUsd(r.hybridUsd)} (${formatCostPerKw(r.costPerKw)}, ${basis}) for the net MW. Same rate on the full target: ${formatUsd(r.gridOnlyUsd ?? 0)}.`;
 }
 
 function printTiming(region: string): string {
@@ -697,6 +774,86 @@ function printTiming(region: string): string {
     return `No request-to-operation cohort. 2025 request-to-agreement median ${nearestMonth(agreement.medianMonths)} months (n=${agreement.n}).`;
   }
   return "No published cohort.";
+}
+
+function OnsitePlants({ onsiteMw }: { onsiteMw: number }) {
+  return (
+    <div className="mt-3 border-t border-white/5 pt-3">
+      <p className="text-[11px] leading-relaxed text-neutral-500">
+        Plant construction cost, national average for generators installed in{" "}
+        {EIA_PLANT_COST.year}. Applied to the on-site MW. Not firm capacity and
+        not the cost of interconnecting the plant.
+      </p>
+      <ul className="mt-2 space-y-1">
+        {EIA_PLANTS.map((plant) => (
+          <li
+            key={plant.id}
+            className="flex items-baseline justify-between gap-3 font-tele text-[11px] text-neutral-300"
+          >
+            <span>{plant.label}</span>
+            <span>
+              {formatCostPerKw(plant.usdPerKw)}
+              {onsiteMw > 0
+                ? ` · ${formatUsd(plantCostUsd(plant.usdPerKw, onsiteMw))}`
+                : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {onsiteMw <= 0 && (
+        <p className="mt-2 text-[11px] text-neutral-600">
+          Enter on-site MW to apply these rates.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function StudyReadout({
+  study,
+  netMw,
+}: {
+  study: CustomerStudy | null;
+  netMw: number | null;
+}) {
+  if (!study) {
+    return (
+      <p className="mt-2 text-[11px] text-neutral-500">
+        No row in the file matches this substation.
+      </p>
+    );
+  }
+  return (
+    <p className="mt-2 text-[11px] leading-relaxed text-neutral-300">
+      {studySentence(study, netMw)}
+    </p>
+  );
+}
+
+function studySentence(study: CustomerStudy, netMw: number | null): string {
+  const parts: string[] = [];
+  if (study.costPerKw != null) parts.push(formatCostPerKw(study.costPerKw));
+  if (study.costUsd != null) parts.push(formatUsd(study.costUsd));
+  if (study.costPerKw != null && netMw != null && netMw > 0) {
+    parts.push(
+      `${formatUsd(plantCostUsd(study.costPerKw, netMw))} on the net load`
+    );
+  }
+  const cost = parts.length > 0 ? parts.join(" · ") : "no cost on the row";
+  const date = study.inService
+    ? ` In service ${study.inService}.`
+    : " No in-service date on the row.";
+  const note = study.note ? ` ${study.note}` : "";
+  return `${cost}.${date}${note}`;
+}
+
+function printOnsite(onsiteMw: number): string {
+  const rates = EIA_PLANTS.map((plant) => {
+    const dollars =
+      onsiteMw > 0 ? ` (${formatUsd(plantCostUsd(plant.usdPerKw, onsiteMw))})` : "";
+    return `${plant.label} ${formatCostPerKw(plant.usdPerKw)}${dollars}`;
+  }).join("; ");
+  return `EIA ${EIA_PLANT_COST.year} installed-plant averages: ${rates}. National construction cost, not a site design.`;
 }
 
 function Section({
@@ -816,7 +973,7 @@ function StackedBar({
       <div
         className="h-full bg-[var(--accent)]"
         style={{ width: `${adjustedPct}%` }}
-        title={`${mw(adjusted)} likely real`}
+        title={`${mw(adjusted)} adjusted`}
       />
       <div
         className="h-full bg-white/15"
