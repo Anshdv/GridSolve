@@ -1,5 +1,11 @@
 import type { ScoredSubstation } from "@/lib/siteScore";
 import type { TwoAxisScore } from "@/lib/scores";
+import { nearestMonth, timingFor } from "@/lib/energization";
+import {
+  evaluateScenario,
+  type RegionalCostBand,
+  type ScenarioDraft,
+} from "@/lib/scenario";
 
 function cell(value: string | number | null | undefined): string {
   if (value == null || value === "") return "";
@@ -11,7 +17,9 @@ function cell(value: string | number | null | undefined): string {
 export function downloadCatalogCsv(
   rows: ScoredSubstation[],
   scoreOf: (s: ScoredSubstation) => TwoAxisScore,
-  includeRisk: boolean
+  includeRisk: boolean,
+  scenario: ScenarioDraft,
+  costBands: Record<string, RegionalCostBand>
 ) {
   const headers = [
     "id",
@@ -22,6 +30,21 @@ export function downloadCatalogCsv(
     "queued_mw",
     "adjusted_mw",
     "median_network_cost_per_kw",
+    "regional_cost_p25_per_kw",
+    "regional_cost_median_per_kw",
+    "regional_cost_p75_per_kw",
+    "regional_cost_n",
+    "request_to_operation_year",
+    "request_to_operation_p25_months",
+    "request_to_operation_median_months",
+    "request_to_operation_p75_months",
+    "request_to_operation_n",
+    "scenario_target_mw",
+    "scenario_onsite_mw",
+    "scenario_net_mw",
+    "scenario_shortfall_mw",
+    "scenario_screening_cost_usd",
+    "scenario_cost_basis",
     "power",
     ...(includeRisk ? ["risk", "combined"] : []),
     "model_tier",
@@ -35,6 +58,10 @@ export function downloadCatalogCsv(
     headers.join(","),
     ...rows.map((s) => {
       const two = scoreOf(s);
+      const band = costBands[s.region];
+      const cod = timingFor(s.region)?.cod;
+      const screened = evaluateScenario(scenario, s, band);
+      const screen = screened && typeof screened !== "string" ? screened : null;
       const cols = [
         s.id,
         s.name,
@@ -44,6 +71,21 @@ export function downloadCatalogCsv(
         s.queuedMw,
         s.adjustedMw,
         s.medianNetworkCostPerKw,
+        band ? Math.round(band.p25) : "",
+        band ? Math.round(band.median) : "",
+        band ? Math.round(band.p75) : "",
+        band?.n ?? "",
+        cod?.year ?? "",
+        cod ? nearestMonth(cod.p25Months) : "",
+        cod ? nearestMonth(cod.medianMonths) : "",
+        cod ? nearestMonth(cod.p75Months) : "",
+        cod?.n ?? "",
+        screen?.targetMw ?? "",
+        screen?.onsiteMw ?? "",
+        screen?.netMw ?? "",
+        screen?.shortfallMw ?? "",
+        screen?.hybridUsd != null ? Math.round(screen.hybridUsd) : "",
+        screen?.costBasis ?? "",
         two.powerScore,
         ...(includeRisk ? [two.riskScore, two.combined] : []),
         s.modelTier,

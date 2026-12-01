@@ -23,6 +23,20 @@ import { useExplorerScore } from "./ExplorerScoreContext";
 import { AxisBadges } from "./AxisBadges";
 import QuadrantChart from "./QuadrantChart";
 import { PrintFooter, PrintHeader } from "./PrintChrome";
+import LoadScenarioFields from "./LoadScenarioFields";
+import {
+  monthSpan,
+  nearestMonth,
+  timingFor,
+} from "@/lib/energization";
+import {
+  evaluateScenario,
+  formatCostPerKw,
+  formatUsd,
+  type RegionalCostBand,
+  type ScenarioDraft,
+  type ScenarioResult,
+} from "@/lib/scenario";
 
 const mw = (n: number) => `${Math.round(n).toLocaleString()} MW`;
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -36,6 +50,9 @@ export default function DetailPanel({
   onExport,
   canSeeRisk = true,
   canExport = true,
+  scenario,
+  onScenarioChange,
+  costBand,
 }: {
   s: ScoredSubstation;
   terciles: [number, number];
@@ -45,12 +62,17 @@ export default function DetailPanel({
   onExport: () => void;
   canSeeRisk?: boolean;
   canExport?: boolean;
+  scenario: ScenarioDraft;
+  onScenarioChange: (next: ScenarioDraft) => void;
+  costBand?: RegionalCostBand;
 }) {
   const scoreOf = useExplorerScore();
   const result = s.scoreResult;
   const tier = tierMeta(s.modelTier);
   const two = scoreOf(s);
   const hazards = hazardReadings(s);
+  const scenarioEval = evaluateScenario(scenario, s, costBand);
+  const scenarioResult = typeof scenarioEval === "string" ? null : scenarioEval;
   return (
     <div className="border-t border-white/5 bg-white/[0.02] px-5 py-4">
       <div className="flex items-start justify-between gap-3">
@@ -70,6 +92,11 @@ export default function DetailPanel({
                     : "no active queue"}
                   {s.medianNetworkCostPerKw != null &&
                     ` · $${Math.round(s.medianNetworkCostPerKw)}/kW`}
+                  {scenarioResult?.covers === false &&
+                    ` · short ${mw(scenarioResult.shortfallMw)}`}
+                  {scenarioResult?.covers &&
+                    scenarioResult.netMw > 0 &&
+                    " · covers load"}
                 </span>
               </>
             )}
@@ -342,11 +369,29 @@ export default function DetailPanel({
         )}
       </Section>
 
+      <Section title="Load screen">
+        <p className="text-[11px] leading-relaxed text-neutral-500">
+          Withdrawal-adjusted generation MW against a load you enter. On-site
+          MW is an offset, not a plant design.
+        </p>
+        <div className="mt-2">
+          <LoadScenarioFields draft={scenario} onChange={onScenarioChange} />
+        </div>
+        <ScenarioReadout
+          evaluation={scenarioEval}
+          hasActiveQueue={s.hasActiveQueue}
+        />
+      </Section>
+
+      <Section title="Time from request to operation">
+        <QueueTiming region={s.region} />
+      </Section>
+
       {/* Cost to connect */}
       <Section title="Cost to connect">
         <p className="text-[11px] leading-relaxed text-neutral-500">
-          Historical median. Actual cost depends on project size, type, and
-          timing.
+          Historical median of network upgrades. It is not a quote for this
+          load.
         </p>
         {s.medianNetworkCostPerKw != null ? (
           <div className="mt-2 flex items-baseline gap-2">
@@ -355,12 +400,28 @@ export default function DetailPanel({
             </span>
             <span className="text-xs text-neutral-500">/kW</span>
             <span className="ml-auto text-[11px] text-neutral-500">
-              based on {s.nProjectsWithCost} studied{" "}
+              {s.nProjectsWithCost} studied{" "}
               {s.nProjectsWithCost === 1 ? "project" : "projects"}
             </span>
           </div>
         ) : (
-          <p className="mt-1 text-[11px] text-neutral-500">No cost data.</p>
+          <p className="mt-1 text-[11px] text-neutral-500">
+            No study at this substation.
+          </p>
+        )}
+        {costBand && costBand.n > 0 && (
+          <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
+            Studied substations in {s.region}:{" "}
+            <span className="text-neutral-300">
+              {formatCostPerKw(costBand.p25)}–{formatCostPerKw(costBand.p75)}
+            </span>{" "}
+            (median {formatCostPerKw(costBand.median)}, {costBand.n}{" "}
+            substations). That range is other sites in the region
+            {s.nProjectsWithCost > 1
+              ? `, not the spread of the ${s.nProjectsWithCost} studies here`
+              : ""}
+            .
+          </p>
         )}
       </Section>
 
@@ -435,12 +496,27 @@ export default function DetailPanel({
           </div>
           <div>
             <h2 className="text-xs font-semibold uppercase tracking-wide text-black/50">
+              Load screen
+            </h2>
+            <p className="mt-1 text-sm">{printScenario(scenarioResult)}</p>
+          </div>
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-black/50">
+              Time from request to operation
+            </h2>
+            <p className="mt-1 text-sm">{printTiming(s.region)}</p>
+          </div>
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-black/50">
               Cost to connect
             </h2>
             <p className="mt-1 text-sm">
               {s.medianNetworkCostPerKw != null
                 ? `$${Math.round(s.medianNetworkCostPerKw).toLocaleString()}/kW median, based on ${s.nProjectsWithCost} studied projects.`
-                : "No cost data."}
+                : "No study at this substation."}
+              {costBand && costBand.n > 0
+                ? ` Studied substations in ${s.region}: ${formatCostPerKw(costBand.p25)}–${formatCostPerKw(costBand.p75)}.`
+                : ""}
             </p>
           </div>
           <div>
@@ -475,6 +551,152 @@ export default function DetailPanel({
       </div>
     </div>
   );
+}
+
+function ScenarioReadout({
+  evaluation,
+  hasActiveQueue,
+}: {
+  evaluation: ScenarioResult | string | null;
+  hasActiveQueue: boolean;
+}) {
+  if (evaluation == null) {
+    return (
+      <p className="mt-2 text-[11px] text-neutral-500">
+        Enter a target MW to see coverage and a screening cost.
+      </p>
+    );
+  }
+  if (typeof evaluation === "string") {
+    return <p className="mt-2 text-[11px] text-amber-200/90">{evaluation}</p>;
+  }
+  const r = evaluation;
+  return (
+    <div className="mt-3 space-y-2">
+      <div className="flex items-baseline gap-2">
+        <span className="font-tele text-2xl font-medium text-white">
+          {mw(r.netMw)}
+        </span>
+        <span className="text-xs text-neutral-500">net grid load</span>
+      </div>
+      <p className="text-[11px] leading-relaxed text-neutral-400">
+        {coverageSentence(r, hasActiveQueue)}
+      </p>
+      {r.costPerKw != null && r.hybridUsd != null && r.gridOnlyUsd != null ? (
+        <>
+          <p className="text-[11px] leading-relaxed text-neutral-300">
+            Screening cost{" "}
+            <span className="font-tele text-neutral-100">
+              {formatUsd(r.hybridUsd)}
+            </span>{" "}
+            at {formatCostPerKw(r.costPerKw)} × {mw(r.netMw)}.
+          </p>
+          <p className="text-[11px] leading-relaxed text-neutral-500">
+            {r.costBasis === "site"
+              ? `From ${r.costN} studied ${r.costN === 1 ? "project" : "projects"} at this substation.`
+              : `No study here. Using the median of ${r.costN} studied substations in this region.`}
+          </p>
+          <p className="font-tele text-[11px] text-neutral-400">
+            Grid only {formatUsd(r.gridOnlyUsd)}
+            <span className="text-neutral-600"> · </span>
+            With this on-site offset {formatUsd(r.hybridUsd)}
+          </p>
+        </>
+      ) : (
+        <p className="text-[11px] text-neutral-500">
+          No screening cost — this substation and its region have no study
+          median.
+        </p>
+      )}
+      <p className="text-[11px] leading-relaxed text-neutral-600">
+        Arithmetic on withdrawal-adjusted generation MW and historical upgrade
+        cost. Not a load study, and not a price for on-site generation.
+      </p>
+    </div>
+  );
+}
+
+function coverageSentence(r: ScenarioResult, hasActiveQueue: boolean): string {
+  if (!hasActiveQueue) {
+    return "No active generation queue, so adjusted MW is 0. This screen does not see headroom that was never queued.";
+  }
+  if (r.netMw === 0) {
+    return "On-site MW covers the target. This screen assigns no grid load.";
+  }
+  if (r.covers) {
+    return `Adjusted ${mw(r.adjustedMw)} covers this net load, with ${mw(r.surplusMw)} still in the screen.`;
+  }
+  return `Short ${mw(r.shortfallMw)} of the ${mw(r.netMw)} net load. Adjusted capacity is ${mw(r.adjustedMw)}.`;
+}
+
+function QueueTiming({ region }: { region: string }) {
+  const timing = timingFor(region);
+  const cod = timing?.cod;
+  if (cod) {
+    return (
+      <>
+        <div className="flex items-baseline gap-2">
+          <span className="font-tele text-2xl font-medium text-white">
+            {monthSpan(cod)}
+          </span>
+          <span className="text-xs text-neutral-500">months</span>
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-neutral-400">
+          Median {nearestMonth(cod.medianMonths)} months · {cod.n} generation
+          projects that reached operation in {cod.year}.
+          {cod.caveat ? ` ${cod.caveat}` : ""}
+        </p>
+        <p className="mt-2 text-[11px] leading-relaxed text-neutral-600">
+          Completed generators in {region}. A data-center load is a different
+          process, and a request filed now is not this cohort.
+        </p>
+      </>
+    );
+  }
+  const agreement = timing?.agreementOnly;
+  if (agreement) {
+    return (
+      <p className="text-[11px] leading-relaxed text-neutral-400">
+        No request-to-operation cohort for {region}. Agreements signed in{" "}
+        {agreement.year} took a median of {nearestMonth(agreement.medianMonths)}{" "}
+        months from the request (n={agreement.n}). That is time to an
+        agreement, not to operation.
+      </p>
+    );
+  }
+  return (
+    <p className="text-[11px] text-neutral-500">
+      No published request-to-operation cohort for {region}.
+    </p>
+  );
+}
+
+function printScenario(r: ScenarioResult | null): string {
+  if (r == null) return "No load entered.";
+  const coverage = !r.covers
+    ? `Short ${mw(r.shortfallMw)} of ${mw(r.netMw)} net grid load.`
+    : r.netMw === 0
+      ? "On-site MW covers the target."
+      : `Adjusted ${mw(r.adjustedMw)} covers ${mw(r.netMw)} net grid load.`;
+  if (r.hybridUsd == null || r.costPerKw == null) {
+    return `${coverage} No screening cost.`;
+  }
+  const basis =
+    r.costBasis === "regional" ? "regional median" : "substation median";
+  return `${coverage} Screening cost ${formatUsd(r.hybridUsd)} (${formatCostPerKw(r.costPerKw)}, ${basis}). Grid only ${formatUsd(r.gridOnlyUsd ?? 0)}. Not a load study.`;
+}
+
+function printTiming(region: string): string {
+  const timing = timingFor(region);
+  const cod = timing?.cod;
+  if (cod) {
+    return `${monthSpan(cod)} months (median ${nearestMonth(cod.medianMonths)}) for ${cod.n} generators that reached operation in ${cod.year}. Not a load timeline.`;
+  }
+  const agreement = timing?.agreementOnly;
+  if (agreement) {
+    return `No request-to-operation cohort. 2025 request-to-agreement median ${nearestMonth(agreement.medianMonths)} months (n=${agreement.n}).`;
+  }
+  return "No published cohort.";
 }
 
 function Section({

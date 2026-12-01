@@ -12,6 +12,20 @@ import { safeRedirectPath } from "@/lib/safe-redirect";
 const PROTECTED_PREFIXES = ["/explorer", "/account", "/data"];
 
 // Authenticated users must accept Terms/Privacy before using protected features.
+function protectedReturnPath(request: NextRequest): string {
+  return safeRedirectPath(
+    `${request.nextUrl.pathname}${request.nextUrl.search}`
+  );
+}
+
+function redirectToLogin(request: NextRequest) {
+  const loginUrl = request.nextUrl.clone();
+  loginUrl.pathname = "/login";
+  loginUrl.search = "";
+  loginUrl.searchParams.set("redirect", protectedReturnPath(request));
+  return NextResponse.redirect(loginUrl);
+}
+
 const TERMS_EXEMPT_PATHS = [
   "/accept-terms",
   "/terms",
@@ -33,12 +47,7 @@ export async function updateSession(request: NextRequest) {
   // Supabase env vars missing — still gate protected routes so the explorer
   // stays closed; the login page explains what to configure.
   if (!url || !key) {
-    if (isProtected) {
-      const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = "/login";
-      loginUrl.searchParams.set("redirect", safeRedirectPath(path));
-      return NextResponse.redirect(loginUrl);
-    }
+    if (isProtected) return redirectToLogin(request);
     return NextResponse.next({ request });
   }
 
@@ -86,7 +95,7 @@ export async function updateSession(request: NextRequest) {
       const enrollUrl = request.nextUrl.clone();
       enrollUrl.pathname = "/signup";
       enrollUrl.search = "";
-      const dest = safeRedirectPath(path);
+      const dest = protectedReturnPath(request);
       if (dest !== "/explorer" && isProtected) {
         enrollUrl.searchParams.set("redirect", dest);
       }
@@ -95,10 +104,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   if ((!user || needsMfa) && isProtected) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("redirect", safeRedirectPath(path));
-    return NextResponse.redirect(loginUrl);
+    return redirectToLogin(request);
   }
 
   const needsTermsAcceptance =
@@ -110,7 +116,8 @@ export async function updateSession(request: NextRequest) {
   if (needsTermsAcceptance) {
     const termsUrl = request.nextUrl.clone();
     termsUrl.pathname = "/accept-terms";
-    termsUrl.searchParams.set("redirect", safeRedirectPath(path));
+    termsUrl.search = "";
+    termsUrl.searchParams.set("redirect", protectedReturnPath(request));
     return NextResponse.redirect(termsUrl);
   }
 
@@ -122,10 +129,18 @@ export async function updateSession(request: NextRequest) {
     (path === "/login" || path === "/signup")
   ) {
     const dest = request.nextUrl.clone();
-    dest.pathname = hasAcceptedTerms(user.user_metadata)
-      ? "/explorer"
-      : "/accept-terms";
-    dest.search = "";
+    const requested = safeRedirectPath(request.nextUrl.searchParams.get("redirect"));
+    if (!hasAcceptedTerms(user.user_metadata)) {
+      dest.pathname = "/accept-terms";
+      dest.search = "";
+      if (requested !== "/explorer") {
+        dest.searchParams.set("redirect", requested);
+      }
+    } else {
+      const parsed = new URL(requested, request.url);
+      dest.pathname = parsed.pathname;
+      dest.search = parsed.search;
+    }
     return NextResponse.redirect(dest);
   }
 

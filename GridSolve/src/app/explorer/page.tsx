@@ -69,6 +69,13 @@ import SiteNav from "@/components/SiteNav";
 import { ExplorerScoreProvider } from "@/components/explorer/ExplorerScoreContext";
 import { useExplorerAccess } from "@/hooks/useExplorerAccess";
 import { downloadCatalogCsv } from "@/lib/exportCatalogCsv";
+import {
+  EMPTY_SCENARIO,
+  regionalCostBands,
+  scenarioFromSearch,
+  writeScenarioSearch,
+  type ScenarioDraft,
+} from "@/lib/scenario";
 
 const MAP_STYLE = "https://tiles.openfreemap.org/styles/dark";
 const LIST_RENDER_LIMIT = 250;
@@ -201,6 +208,8 @@ export default function Explorer() {
   const [detailCollapsed, setDetailCollapsed] = useState(false);
   const [legendCollapsed, setLegendCollapsed] = useState(false);
   const [panelPct, setPanelPct] = useState(PANEL_DEFAULT_PCT);
+  const [scenario, setScenario] = useState<ScenarioDraft>(EMPTY_SCENARIO);
+  const [scenarioReady, setScenarioReady] = useState(false);
   const [mapCursor, setMapCursor] = useState("");
   const [hoverId, setHoverId] = useState<string | null>(null);
   const router = useRouter();
@@ -244,6 +253,21 @@ export default function Explorer() {
     };
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setScenario(scenarioFromSearch(params));
+    setScenarioReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!scenarioReady) return;
+    const url = new URL(window.location.href);
+    writeScenarioSearch(url, scenario);
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== current) window.history.replaceState(null, "", next);
+  }, [scenario, scenarioReady]);
+
   const scoreOf = useMemo(
     () => (scored ? makeScoreOf(scoreInputs(scored)) : null),
     [scored]
@@ -257,6 +281,11 @@ export default function Explorer() {
             [-125, 24],
             [-66, 50],
           ] as [[number, number], [number, number]]),
+    [scored]
+  );
+
+  const costBands = useMemo(
+    () => (scored ? regionalCostBands(scored) : {}),
     [scored]
   );
 
@@ -480,7 +509,7 @@ export default function Explorer() {
 
   function exportCsv() {
     if (!plan.canExport || !scoreOf || !sorted.length) return;
-    downloadCatalogCsv(sorted, scoreOf, plan.canSeeRisk);
+    downloadCatalogCsv(sorted, scoreOf, plan.canSeeRisk, scenario, costBands);
   }
 
   if (loadError) {
@@ -836,6 +865,9 @@ export default function Explorer() {
                   onExport={exportPrint}
                   canSeeRisk={plan.canSeeRisk}
                   canExport={plan.canExport}
+                  scenario={scenario}
+                  onScenarioChange={setScenario}
+                  costBand={selected ? costBands[selected.region] : undefined}
                 />
               </div>
             )}
@@ -901,6 +933,13 @@ export default function Explorer() {
                   onExport={exportPrint}
                   canSeeRisk={false}
                   canExport={false}
+                  scenario={scenario}
+                  onScenarioChange={setScenario}
+                  costBand={
+                    teaserSelected
+                      ? costBands[teaserSelected.region]
+                      : undefined
+                  }
                 />
               </div>
             )}
@@ -928,6 +967,9 @@ export default function Explorer() {
           }}
           onClose={() => setCompareOpen(false)}
           onExport={exportPrint}
+          scenario={scenario}
+          onScenarioChange={setScenario}
+          costBands={costBands}
         />
       )}
     </main>

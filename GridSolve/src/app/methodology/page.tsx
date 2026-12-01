@@ -8,6 +8,13 @@ import { SiteFooter } from "@/components/SiteFooter";
 import DriversChart from "@/components/DriversChart";
 import { model, drivers, datasetStats, tierMeta } from "@/lib/data";
 import { HAZARD_WEIGHTS } from "@/lib/scores";
+import {
+  ENERGIZATION_SOURCE,
+  NATIONAL_COD_2025,
+  REGION_TIMING,
+  monthSpan,
+  nearestMonth,
+} from "@/lib/energization";
 import { pageMetadata, seoKeywords } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -358,14 +365,120 @@ export default function Methodology() {
           </p>
         </Section>
 
+        <Section title="Load screen">
+          <p>
+            The explorer can hold a load against a substation. You enter a
+            target in MW and, optionally, on-site generation in MW. Net grid
+            load is the target minus that on-site figure, floored at zero.
+            Coverage compares that net load with the substation&apos;s
+            withdrawal-adjusted MW.
+          </p>
+          <p className="mt-3">
+            The screening cost multiplies the historical $/kW figure by the
+            net MW (and, on a second line, by the full target, labeled grid
+            only). When the substation has its own study median, that median
+            is used. When it does not, the screen uses the median of studied
+            substations in the same region and says so. On-site MW changes
+            how much grid load is priced. It is not a design or a price for
+            the on-site plant.
+          </p>
+          <p className="mt-3">
+            The same two inputs apply to every column in compare, and they
+            are written into the page URL as <span className="font-mono text-neutral-300">mw</span> and{" "}
+            <span className="font-mono text-neutral-300">onsite</span> so a
+            link reopens the screen. Diligence CSV exports include the
+            resulting net MW, shortfall, and screening cost.
+          </p>
+          <p className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/[0.06] p-4 text-amber-200/90">
+            This is arithmetic on generation-queue MW and historical upgrade
+            cost. It is not a load interconnection study, and adjusted MW is
+            not unused headroom at a substation with an empty queue.
+          </p>
+        </Section>
+
+        <Section title="Time from request to operation">
+          <p>
+            Each region shows how long generation projects that{" "}
+            <span className="text-neutral-200">reached commercial operation</span>{" "}
+            took from the interconnection request. The band is the 25th to
+            75th percentile, in months, from {ENERGIZATION_SOURCE.publisher},{" "}
+            {ENERGIZATION_SOURCE.report} ({ENERGIZATION_SOURCE.file}, sheet
+            &quot;{ENERGIZATION_SOURCE.sheet}&quot;). Months in the table are
+            rounded to the nearest month.
+          </p>
+          <p className="mt-3">
+            The year shown is the latest in-service year with at least 10
+            completions. NYISO&apos;s latest year at or after 2022 has 9
+            completions and is kept with that note. ISO-NE has no row on this
+            sheet, so the panel shows 2025 request-to-agreement time instead
+            and labels it as such.
+          </p>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.02]">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-neutral-500">
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Region</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Year</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Projects</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Months</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Median</th>
+                </tr>
+              </thead>
+              <tbody>
+                {REGION_TIMING.map((row) => {
+                  const cohort = row.cod ?? row.agreementOnly;
+                  return (
+                    <tr key={row.region} className="border-b border-white/5 last:border-0">
+                      <td className="whitespace-nowrap px-3 py-2.5 text-neutral-200 sm:px-4">
+                        {row.region}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-neutral-300 sm:px-4">
+                        {cohort ? cohort.year : "—"}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-neutral-300 sm:px-4">
+                        {cohort ? cohort.n : "—"}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-neutral-300 sm:px-4">
+                        {cohort ? monthSpan(cohort) : "—"}
+                        {!row.cod && row.agreementOnly ? " to IA" : ""}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-neutral-300 sm:px-4">
+                        {cohort ? nearestMonth(cohort.medianMonths) : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3">
+            Across regions, projects that reached operation in{" "}
+            {NATIONAL_COD_2025.year} took{" "}
+            <span className="text-neutral-200">
+              {monthSpan(NATIONAL_COD_2025)} months
+            </span>{" "}
+            (median {nearestMonth(NATIONAL_COD_2025.medianMonths)}, n={NATIONAL_COD_2025.n}).{" "}
+            {ENERGIZATION_SOURCE.population} A data-center load uses a different
+            tariff, and a request filed now is not this cohort.
+          </p>
+        </Section>
+
         <Section title="Cost figures">
           <p>
-            Every $/kW figure on this site is a{" "}
+            Every $/kW figure on a substation is a{" "}
             <span className="text-neutral-200">historical median</span> network
             upgrade cost, drawn from prior interconnection studies at that
             substation. It is not a quote, not an estimate for any specific
             project, and can vary substantially by project size, technology,
-            and when it enters the queue.
+            and when it enters the queue. The published file stores one median
+            per substation, so a site with several studies still shows a single
+            number, along with how many studies went into it.
+          </p>
+          <p className="mt-3">
+            The range next to it is the 25th-to-75th percentile of those
+            medians among <span className="text-neutral-200">other studied
+            substations in the same region</span>. It describes the region,
+            not the spread of the studies at the site you are looking at.
           </p>
         </Section>
 

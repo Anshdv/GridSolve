@@ -20,6 +20,15 @@ import QuadrantChart from "./QuadrantChart";
 import { useCanAnimate } from "@/components/Reveal";
 import CountUp from "@/components/CountUp";
 import { PrintFooter, PrintHeader } from "./PrintChrome";
+import LoadScenarioFields from "./LoadScenarioFields";
+import { monthSpan, nearestMonth, timingFor } from "@/lib/energization";
+import {
+  evaluateScenario,
+  formatCostPerKw,
+  formatUsd,
+  type RegionalCostBand,
+  type ScenarioDraft,
+} from "@/lib/scenario";
 
 const EASE = [0.16, 1, 0.3, 1] as const; // ease-out-expo, same as the homepage
 const mw = (n: number) => `${Math.round(n).toLocaleString()} MW`;
@@ -119,6 +128,9 @@ export default function CompareView({
   onClear,
   onClose,
   onExport,
+  scenario,
+  onScenarioChange,
+  costBands,
 }: {
   items: ScoredSubstation[];
   terciles: [number, number];
@@ -127,6 +139,9 @@ export default function CompareView({
   onClear: () => void;
   onClose: () => void;
   onExport: () => void;
+  scenario: ScenarioDraft;
+  onScenarioChange: (next: ScenarioDraft) => void;
+  costBands: Record<string, RegionalCostBand>;
 }) {
   const canAnimate = useCanAnimate();
 
@@ -147,7 +162,65 @@ export default function CompareView({
   const isLeader = items.map(
     (s) => bestScore != null && s.scoreResult?.score === bestScore
   );
-  const metrics = METRICS.map((m) => ({ m, ...computeMetric(items, m) }));
+  const scenarioMetrics: Metric[] = [
+    {
+      key: "shortfall",
+      label: "Shortfall at this load",
+      unit: "MW below adjusted capacity",
+      better: "low",
+      raw: (s) => {
+        const result = evaluateScenario(scenario, s, costBands[s.region]);
+        return result && typeof result !== "string" ? result.shortfallMw : null;
+      },
+      fmt: (s) => {
+        const result = evaluateScenario(scenario, s, costBands[s.region]);
+        if (result == null) return "set a load";
+        if (typeof result === "string") return "—";
+        return result.covers ? "covered" : mw(result.shortfallMw);
+      },
+    },
+    {
+      key: "screenCost",
+      label: "Screening cost",
+      unit: "historical $/kW × net MW",
+      better: "low",
+      raw: (s) => {
+        const result = evaluateScenario(scenario, s, costBands[s.region]);
+        return result && typeof result !== "string" ? result.hybridUsd : null;
+      },
+      fmt: (s) => {
+        const result = evaluateScenario(scenario, s, costBands[s.region]);
+        if (!result || typeof result === "string" || result.hybridUsd == null) {
+          return "no cost";
+        }
+        const tag = result.costBasis === "regional" ? " regional" : "";
+        return `${formatUsd(result.hybridUsd)}${tag}`;
+      },
+    },
+  ];
+  const energizationMetric: Metric = {
+    key: "energization",
+    label: "Request to operation",
+    unit: "median months, completed generators",
+    better: "low",
+    raw: (s) => timingFor(s.region)?.cod?.medianMonths ?? null,
+    fmt: (s) => {
+      const cod = timingFor(s.region)?.cod;
+      if (!cod) return "no cohort";
+      return `${nearestMonth(cod.medianMonths)} mo`;
+    },
+  };
+  const loadActive = items.some((s) => {
+    const result = evaluateScenario(scenario, s, costBands[s.region]);
+    return result != null;
+  });
+  const metrics = [
+    ...METRICS,
+    energizationMetric,
+    ...(loadActive ? scenarioMetrics : []),
+  ].map(
+    (m) => ({ m, ...computeMetric(items, m) })
+  );
 
   const gridStyle = {
     gridTemplateColumns: `minmax(120px, 150px) repeat(${n}, minmax(180px, 1fr))`,
@@ -189,6 +262,33 @@ export default function CompareView({
             Close
           </GhostButton>
         </div>
+      </div>
+
+      <div className="no-print relative z-10 border-b border-white/[0.06] px-5 py-3 sm:px-8">
+        <div className="mx-auto flex max-w-5xl flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div className="w-full max-w-sm">
+            <LoadScenarioFields draft={scenario} onChange={onScenarioChange} />
+          </div>
+          <p className="font-tele text-[10px] text-neutral-500">
+            Same load on every column. On-site MW is an offset, not a plant.
+          </p>
+        </div>
+        {items[0] &&
+          typeof evaluateScenario(
+            scenario,
+            items[0],
+            costBands[items[0].region]
+          ) === "string" && (
+            <p className="mx-auto mt-2 max-w-5xl text-[11px] text-amber-200/90">
+              {
+                evaluateScenario(
+                  scenario,
+                  items[0],
+                  costBands[items[0].region]
+                ) as string
+              }
+            </p>
+          )}
       </div>
 
       {/* Comparison grid */}
@@ -410,6 +510,39 @@ export default function CompareView({
             <PrintRow
               label="Projects attempted"
               cells={items.map((s) => String(s.histProjects))}
+            />
+            <PrintRow
+              label="Request to operation"
+              cells={items.map((s) => {
+                const cod = timingFor(s.region)?.cod;
+                return cod
+                  ? `${monthSpan(cod)} mo, median ${nearestMonth(cod.medianMonths)} (${cod.year}, n=${cod.n})`
+                  : "no cohort";
+              })}
+            />
+            <PrintRow
+              label="Load screen"
+              cells={items.map((s) => {
+                const result = evaluateScenario(scenario, s, costBands[s.region]);
+                if (result == null) return "No load entered.";
+                if (typeof result === "string") return result;
+                const cost =
+                  result.hybridUsd == null
+                    ? "no cost"
+                    : `${formatUsd(result.hybridUsd)}${result.costBasis === "regional" ? " (regional median)" : ""}`;
+                return result.covers
+                  ? `Covers ${mw(result.netMw)}. ${cost}.`
+                  : `Short ${mw(result.shortfallMw)}. ${cost}.`;
+              })}
+            />
+            <PrintRow
+              label="Regional study-cost band"
+              cells={items.map((s) => {
+                const band = costBands[s.region];
+                return band
+                  ? `${formatCostPerKw(band.p25)}–${formatCostPerKw(band.p75)}`
+                  : "no studies";
+              })}
             />
             <PrintRow
               label="Model reliability"
