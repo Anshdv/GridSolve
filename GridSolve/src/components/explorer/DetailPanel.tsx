@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 // The substation detail panel — a GridSolve Site Score section up top, then the
 // original four sections, each a plain-English fact plus the number(s)
 // behind it. Every value handles its null case explicitly (no active queue /
@@ -502,7 +503,7 @@ export default function DetailPanel({
       </Section>
 
       {/* Location */}
-      <Section title="Location" last>
+      <Section title="Location">
         <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
           <Field label="County" value={s.county} />
           <Field label="State" value={s.state} />
@@ -859,16 +860,23 @@ function printOnsite(onsiteMw: number): string {
 function Section({
   title,
   children,
-  last,
 }: {
   title: string;
   children: React.ReactNode;
-  last?: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <div className={`mt-4 border-t border-white/5 pt-4 ${last ? "" : ""}`}>
-      <h3 className="text-xs font-medium text-neutral-200">{title}</h3>
-      <div className="mt-2">{children}</div>
+    <div className="border-t border-white/5">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 py-3 text-left"
+      >
+        <h3 className="text-xs font-medium text-neutral-200">{title}</h3>
+        <Chevron up={open} />
+      </button>
+      {open && <div className="pb-4">{children}</div>}
     </div>
   );
 }

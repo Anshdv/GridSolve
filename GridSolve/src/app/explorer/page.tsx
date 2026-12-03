@@ -225,6 +225,19 @@ export default function Explorer() {
   const { ready: authReady, plan, hasFullAccess } = useExplorerAccess();
 
   useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const previousHtml = html.style.overflow;
+    const previousBody = body.style.overflow;
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = previousHtml;
+      body.style.overflow = previousBody;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!plan.canSeeRisk && (axis === "risk" || axis === "combined")) {
       setAxis("power");
       if (sortKey === "risk" || sortKey === "combined") setSortKey("power");
@@ -561,11 +574,11 @@ export default function Explorer() {
 
   return (
     <ExplorerScoreProvider scoreOf={scoreOf}>
-    <main className="flex h-screen w-screen flex-col bg-[#0a0a0b] text-neutral-200">
+    <main className="flex h-dvh max-h-dvh w-screen flex-col overflow-hidden bg-[#0a0a0b] text-neutral-200">
       <SiteNav variant="explorer" />
       <div
         ref={splitRef}
-        className="relative flex min-h-0 flex-1 flex-col md:flex-row"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row"
         style={
           {
             "--panel-w": `${panelPct}%`,
@@ -575,7 +588,7 @@ export default function Explorer() {
       >
       {/* Map */}
       <div
-        className="no-print relative h-[45%] w-full md:h-full md:w-[var(--map-w)]"
+        className="no-print relative h-[45%] min-h-0 w-full overflow-hidden md:h-full md:w-[var(--map-w)]"
         role="region"
         aria-label="Substation map"
       >
@@ -783,7 +796,7 @@ export default function Explorer() {
       </div>
 
       {/* List + filters + detail */}
-      <div className="flex h-[55%] w-full flex-col border-t border-white/5 md:h-full md:w-[var(--panel-w)] md:border-l-0 md:border-t-0">
+      <div className="flex h-[55%] min-h-0 w-full flex-col overflow-hidden border-t border-white/5 md:h-full md:w-[var(--panel-w)] md:border-l-0 md:border-t-0">
         <div className="border-b border-white/5 px-5 py-4">
           <div className="flex items-baseline justify-between gap-3">
             <h1 className="text-sm font-semibold tracking-tight text-white">
@@ -877,7 +890,7 @@ export default function Explorer() {
 
             {selected && !compareOpen && (
               <div
-                className={`shrink-0 overflow-y-auto ${
+                className={`min-h-0 overflow-y-auto overscroll-contain ${
                   detailCollapsed ? "" : "max-h-[46%]"
                 }`}
               >
@@ -950,7 +963,7 @@ export default function Explorer() {
 
             {teaserSelected && !compareOpen && (
               <div
-                className={`shrink-0 overflow-y-auto ${
+                className={`min-h-0 overflow-y-auto overscroll-contain ${
                   detailCollapsed ? "" : "max-h-[46%]"
                 }`}
               >

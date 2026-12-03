@@ -46,7 +46,7 @@ export default function SubstationList({
   }
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
       {items.map((s) => {
         const active = s.id === selectedName;
         // The row dot reflects the COMBINED axis (the default headline read);
