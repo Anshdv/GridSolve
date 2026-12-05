@@ -1,9 +1,9 @@
-import { SUPPORT_EMAIL } from "@/lib/legal";
+import { DIRECT_EMAIL } from "@/lib/legal";
 
-// Public contact address shown on the teaser "unlock" prompt.
+// Fallback contact when a flow has no dedicated role address.
 export function getExplorerContactEmail(): string {
   return (
     process.env.NEXT_PUBLIC_EXPLORER_CONTACT_EMAIL?.trim().toLowerCase() ||
-    SUPPORT_EMAIL
+    DIRECT_EMAIL
   );
 }

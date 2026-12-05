@@ -4,7 +4,7 @@ import Link from "next/link";
 import SiteNav from "@/components/SiteNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { useExplorerAccess } from "@/hooks/useExplorerAccess";
-import { getExplorerContactEmail } from "@/lib/explorerContact";
+import { DIRECT_EMAIL } from "@/lib/legal";
 import { datasetStats } from "@/lib/data-meta";
 import {
   PLAN_COMPARISON,
@@ -25,9 +25,8 @@ const PLAN_BLURB: Record<PlanId, string> = {
 export default function PricingPage() {
   const { ready, plan, authenticated } = useExplorerAccess();
   const currentId = authenticated ? plan.id : null;
-  const contact = getExplorerContactEmail();
   const requestHref = (subject: string) =>
-    `mailto:${contact}?subject=${encodeURIComponent(subject)}`;
+    `mailto:${DIRECT_EMAIL}?subject=${encodeURIComponent(subject)}`;
 
   return (
     <main className="min-h-screen bg-[#07080a] text-neutral-200">

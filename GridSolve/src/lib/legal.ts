@@ -4,7 +4,9 @@ export const LEGAL_EMAIL = "legal@grid-solve.com";
 export const PRIVACY_EMAIL = "privacy@grid-solve.com";
 export const SUPPORT_EMAIL = "support@grid-solve.com";
 export const SECURITY_EMAIL = "security@grid-solve.com";
-export const DMCA_EMAIL = "adevlekar@grid-solve.com";
+/** Plan requests and the DMCA agent. Role aliases stay separate. */
+export const DIRECT_EMAIL = "adevlekar@grid-solve.com";
+export const DMCA_EMAIL = DIRECT_EMAIL;
 
 export function getLegalEntityName(): string {
   return process.env.NEXT_PUBLIC_LEGAL_ENTITY_NAME?.trim() || "DeepSlate Labs LLC";
