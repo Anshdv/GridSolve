@@ -16,6 +16,21 @@ import {
   nearestMonth,
 } from "@/lib/energization";
 import { EIA_PLANT_COST, EIA_PLANTS } from "@/lib/onsiteCost";
+import {
+  ARCHITECTURE_LIST,
+  COP_MAX,
+  COP_MIN,
+  ELECTRICAL_LOSS,
+  ENERGY_MODEL,
+  HOURS_PER_YEAR,
+  PEAK_BIN_MIN_HOURS,
+  ROOM_OVERHEAD,
+  SECOND_LAW_EFFICIENCY,
+  TRANSPORT_FREE,
+  TRANSPORT_MECHANICAL,
+  UTILIZATION_DEFAULT,
+} from "@/lib/energy";
+import climateMeta from "../../../data/climate-meta.json";
 import { PROCESS_CLOCK_CHECKED, PROCESS_CLOCKS } from "@/lib/processClock";
 import { pageMetadata, seoKeywords } from "@/lib/site";
 
@@ -34,6 +49,11 @@ export const metadata: Metadata = {
 };
 
 const withdrawalPct = Math.round(datasetStats.nationalWithdrawalRate * 100);
+
+function percent(fraction: number): string {
+  const value = fraction * 100;
+  return `${Number.isInteger(value) ? value : Number(value.toFixed(1))}%`;
+}
 
 const TIER_GLOSS =
   "Validated / Usable = safe to weight heavily. Marginal = directional only. Weak = limited signal — rely more on the empirical withdrawal rate than on the model's ranking.";
@@ -406,6 +426,149 @@ export default function Methodology() {
             This is arithmetic on generation-queue MW and historical upgrade
             cost. It is not a load interconnection study, and adjusted MW is
             not unused headroom at a substation with an empty queue.
+          </p>
+        </Section>
+
+        <Section title="Facility energy">
+          <p>
+            The same target can be read as IT nameplate. GridSolve then
+            estimates the facility around it: annual PUE, annual energy, peak
+            PUE, and peak facility MW. Annual PUE is annual facility energy
+            divided by annual IT energy. Annual IT energy is the nameplate
+            times utilization times {HOURS_PER_YEAR.toLocaleString()} hours.
+            The default utilization is {UTILIZATION_DEFAULT}. Peak facility MW
+            is the nameplate, not the utilized load, times PUE on the warmest
+            dry-bulb bin that averages at least {PEAK_BIN_MIN_HOURS}{" "}hour a
+            year. A rarer spike does not set the peak. That bin is the
+            station&apos;s own sample. It is not an ASHRAE design day.
+          </p>
+          <p className="mt-3">
+            <span className="text-neutral-200">Use peak as target load</span>{" "}
+            writes the peak facility MW into the target field and keeps the IT
+            nameplate that produced it, so the queue screen and the energy
+            screen do not chase each other.{" "}
+            <span className="text-neutral-200">Use the target load as IT nameplate</span>{" "}
+            clears that pin. Until a peak is applied, the target load is the
+            IT nameplate.
+          </p>
+          <p className="mt-3">
+            Hours come from {climateMeta.source} ({climateMeta.years[0]}–
+            {climateMeta.years[1]}).{" "}
+            <a
+              href={climateMeta.url}
+              className="text-neutral-300 underline decoration-white/20 underline-offset-2 hover:text-white"
+            >
+              ISD-Lite
+            </a>{" "}
+            is public domain. Each station stores average hours in{" "}
+            {climateMeta.bin_width_f}°F dry-bulb bins, with the mean wet-bulb
+            of the hours in the bin. {climateMeta.wet_bulb} The balance
+            rescales those hours to {HOURS_PER_YEAR.toLocaleString()} so a
+            missing observation does not shrink the annual total.
+          </p>
+          <p className="mt-3">
+            {climateMeta.selection} This build uses {climateMeta.station_count}{" "}
+            stations. {climateMeta.assignment} The median distance is{" "}
+            {climateMeta.median_distance_km} km, and the farthest is{" "}
+            {climateMeta.max_distance_km} km. {climateMeta.approximate_count}{" "}
+            sites are plotted from a county or state point. They still receive
+            a station, and the panel says the climate is tied to that point.{" "}
+            {climateMeta.short_record_rule} {climateMeta.short_record_count} stations
+            in this build are flagged for that.
+          </p>
+          <p className="mt-3">
+            Heat rejected is IT power plus {percent(ROOM_OVERHEAD)}. When the
+            outdoor temperature plus the approach is at or below the setpoint,
+            compressor power is zero and transport power is{" "}
+            {percent(TRANSPORT_FREE)} of IT. Otherwise COP is{" "}
+            {SECOND_LAW_EFFICIENCY.toFixed(2)} × T
+            <sub>cold</sub> / (T<sub>hot</sub> − T<sub>cold</sub>), with
+            temperatures in kelvin. {ENERGY_MODEL.carnot} T<sub>cold</sub> is
+            the evaporator temperature below. T<sub>hot</sub> is the outdoor
+            temperature that architecture tracks, plus its condenser approach.
+            Transport power is then {percent(TRANSPORT_MECHANICAL)} of IT.
+            Electrical losses are {percent(ELECTRICAL_LOSS)} of IT and are not
+            divided by the COP. {ENERGY_MODEL.boundary}
+          </p>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.02]">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-neutral-500">
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Architecture</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Tracks</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Free cooling</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Evaporator</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Condenser approach</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ARCHITECTURE_LIST.map((architecture) => (
+                  <tr key={architecture.id} className="border-b border-white/5 last:border-0">
+                    <td className="px-3 py-2.5 text-neutral-200 sm:px-4">
+                      {architecture.detail}
+                    </td>
+                    <td className="px-3 py-2.5 text-neutral-400 sm:px-4">
+                      {architecture.outdoor}
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-neutral-300 sm:px-4">
+                      outdoor + {architecture.freeCoolingApproachF}°F ≤{" "}
+                      {architecture.freeCoolingSetpointF}°F
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-neutral-300 sm:px-4">
+                      {architecture.evaporatorF}°F
+                    </td>
+                    <td className="px-3 py-2.5 font-mono text-neutral-300 sm:px-4">
+                      {architecture.condenserApproachF}°F
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.02]">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-white/10 text-[11px] uppercase tracking-wider text-neutral-500">
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Term</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">Value</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(
+                  [
+                    ["Room overhead", percent(ROOM_OVERHEAD) + " of IT"],
+                    ["Electrical loss", percent(ELECTRICAL_LOSS) + " of IT"],
+                    ["Transport, free cooling", percent(TRANSPORT_FREE) + " of IT"],
+                    ["Transport, mechanical", percent(TRANSPORT_MECHANICAL) + " of IT"],
+                    ["Second-law efficiency", SECOND_LAW_EFFICIENCY.toFixed(2)],
+                    ["COP clamp", `${COP_MIN}–${COP_MAX}`],
+                    ["Default utilization", String(UTILIZATION_DEFAULT)],
+                    [
+                      "Peak bin",
+                      `Warmest dry-bulb bin with at least ${PEAK_BIN_MIN_HOURS} hour in the average year`,
+                    ],
+                  ] as const
+                ).map(([term, value]) => (
+                  <tr key={term} className="border-b border-white/5 last:border-0">
+                    <td className="px-3 py-2.5 text-neutral-200 sm:px-4">{term}</td>
+                    <td className="px-3 py-2.5 font-mono text-neutral-300 sm:px-4">{value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3">
+            Architecture and utilization are shared by compare and are written
+            into the page URL as <span className="font-mono text-neutral-300">arch</span> and{" "}
+            <span className="font-mono text-neutral-300">util</span>. A pinned
+            IT nameplate is <span className="font-mono text-neutral-300">it</span>.
+            Diligence CSV exports include the IT MW, architecture, utilization,
+            annual PUE, peak PUE, annual energy, peak facility MW, free-cooling
+            hours, and the station id.
+          </p>
+          <p className="mt-3 rounded-lg border border-amber-500/20 bg-amber-500/[0.06] p-4 text-amber-200/90">
+            {ENERGY_MODEL.boundary} The screen does not recolor the map. There
+            is no default IT load that should rank the catalog.
           </p>
         </Section>
 

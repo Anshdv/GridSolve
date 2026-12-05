@@ -24,6 +24,7 @@ import { useExplorerScore } from "./ExplorerScoreContext";
 import { AxisBadges } from "./AxisBadges";
 import QuadrantChart from "./QuadrantChart";
 import { PrintFooter, PrintHeader } from "./PrintChrome";
+import FacilityEnergy, { type ClimateStatus } from "./FacilityEnergy";
 import LoadScenarioFields from "./LoadScenarioFields";
 import StudyFile from "./StudyFile";
 import { matchStudy, type CustomerStudy } from "@/lib/customerStudy";
@@ -34,6 +35,13 @@ import {
   nearestMonth,
   timingFor,
 } from "@/lib/energization";
+import type { ClimateStation } from "@/lib/climate";
+import {
+  evaluateEnergyDraft,
+  formatMw,
+  type EnergyDraft,
+  type EnergyResult,
+} from "@/lib/energy";
 import {
   evaluateScenario,
   formatCostPerKw,
@@ -57,6 +65,10 @@ export default function DetailPanel({
   canExport = true,
   scenario,
   onScenarioChange,
+  energy,
+  onEnergyChange,
+  station,
+  climateStatus,
   costBand,
   studies = [],
   studyError = null,
@@ -74,6 +86,10 @@ export default function DetailPanel({
   canExport?: boolean;
   scenario: ScenarioDraft;
   onScenarioChange: (next: ScenarioDraft) => void;
+  energy: EnergyDraft;
+  onEnergyChange: (next: EnergyDraft) => void;
+  station: ClimateStation | null;
+  climateStatus: ClimateStatus;
   costBand?: RegionalCostBand;
   studies?: CustomerStudy[];
   studyError?: string | null;
@@ -399,6 +415,15 @@ export default function DetailPanel({
           hasActiveQueue={s.hasActiveQueue}
         />
         <OnsitePlants onsiteMw={scenarioResult?.onsiteMw ?? 0} />
+        <FacilityEnergy
+          scenario={scenario}
+          onScenarioChange={onScenarioChange}
+          energy={energy}
+          onEnergyChange={onEnergyChange}
+          station={station}
+          climateStatus={climateStatus}
+          approximate={s.approxLocation}
+        />
       </Section>
 
       <Section title="Completed generators, request to operation">
@@ -564,6 +589,22 @@ export default function DetailPanel({
             <p className="mt-2 text-sm">
               Cluster clock: {clock?.summary ?? "No calendar stored."} Checked{" "}
               {PROCESS_CLOCK_CHECKED}. Generation queue, not a load date.
+            </p>
+          </div>
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-black/50">
+              Facility energy
+            </h2>
+            <p className="mt-1 text-sm">
+              {printEnergy(
+                climateStatus === "ready"
+                  ? evaluateEnergyDraft(scenario, energy, station)
+                  : climateStatus === "error"
+                    ? "Climate data did not load."
+                    : null,
+                station,
+                s.approxLocation
+              )}
             </p>
           </div>
           <div>
@@ -846,6 +887,20 @@ function studySentence(study: CustomerStudy, netMw: number | null): string {
     : " No in-service date on the row.";
   const note = study.note ? ` ${study.note}` : "";
   return `${cost}.${date}${note}`;
+}
+
+function printEnergy(
+  evaluation: EnergyResult | string | null,
+  station: ClimateStation | null,
+  approximate: boolean
+): string {
+  if (evaluation == null) return "No IT load entered.";
+  if (typeof evaluation === "string") return evaluation;
+  const place = station
+    ? `${station.name}, ${station.yearStart}–${station.yearEnd}.`
+    : "";
+  const approx = approximate ? " Coordinates are approximate." : "";
+  return `Annual PUE ${evaluation.annualPue.toFixed(2)}. Peak facility ${formatMw(evaluation.peakFacilityMw)} MW on the warmest bin. ${place}${approx} Planning estimate, not a metered PUE.`;
 }
 
 function printOnsite(onsiteMw: number): string {

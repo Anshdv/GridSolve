@@ -68,7 +68,14 @@ import TeaserContact from "@/components/explorer/TeaserContact";
 import SiteNav from "@/components/SiteNav";
 import { ExplorerScoreProvider } from "@/components/explorer/ExplorerScoreContext";
 import { useExplorerAccess } from "@/hooks/useExplorerAccess";
+import { loadClimate, stationForSubstation, type ClimateCatalog } from "@/lib/climate";
 import { downloadCatalogCsv } from "@/lib/exportCatalogCsv";
+import {
+  DEFAULT_ENERGY,
+  energyFromSearch,
+  writeEnergySearch,
+  type EnergyDraft,
+} from "@/lib/energy";
 import {
   EMPTY_SCENARIO,
   regionalCostBands,
@@ -76,6 +83,7 @@ import {
   writeScenarioSearch,
   type ScenarioDraft,
 } from "@/lib/scenario";
+import type { ClimateStatus } from "@/components/explorer/FacilityEnergy";
 import {
   clearStudies,
   loadStudies,
@@ -216,7 +224,10 @@ export default function Explorer() {
   const [legendCollapsed, setLegendCollapsed] = useState(false);
   const [panelPct, setPanelPct] = useState(PANEL_DEFAULT_PCT);
   const [scenario, setScenario] = useState<ScenarioDraft>(EMPTY_SCENARIO);
+  const [energy, setEnergy] = useState<EnergyDraft>(DEFAULT_ENERGY);
   const [scenarioReady, setScenarioReady] = useState(false);
+  const [climate, setClimate] = useState<ClimateCatalog | null>(null);
+  const [climateStatus, setClimateStatus] = useState<ClimateStatus>("loading");
   const [studies, setStudies] = useState<CustomerStudy[]>([]);
   const [studyError, setStudyError] = useState<string | null>(null);
   const [mapCursor, setMapCursor] = useState("");
@@ -278,18 +289,37 @@ export default function Explorer() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setScenario(scenarioFromSearch(params));
+    setEnergy(energyFromSearch(params));
     setScenarioReady(true);
     setStudies(loadStudies());
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadClimate()
+      .then((catalog) => {
+        if (cancelled) return;
+        setClimate(catalog);
+        setClimateStatus("ready");
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setClimateStatus("error");
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
     if (!scenarioReady) return;
     const url = new URL(window.location.href);
     writeScenarioSearch(url, scenario);
+    writeEnergySearch(url, energy);
     const next = `${url.pathname}${url.search}${url.hash}`;
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (next !== current) window.history.replaceState(null, "", next);
-  }, [scenario, scenarioReady]);
+  }, [scenario, energy, scenarioReady]);
 
   const scoreOf = useMemo(
     () => (scored ? makeScoreOf(scoreInputs(scored)) : null),
@@ -547,7 +577,15 @@ export default function Explorer() {
 
   function exportCsv() {
     if (!plan.canExport || !scoreOf || !sorted.length) return;
-    downloadCatalogCsv(sorted, scoreOf, plan.canSeeRisk, scenario, costBands);
+    downloadCatalogCsv(
+      sorted,
+      scoreOf,
+      plan.canSeeRisk,
+      scenario,
+      costBands,
+      energy,
+      (id) => (climate ? stationForSubstation(climate, id) : null)
+    );
   }
 
   if (loadError) {
@@ -905,6 +943,14 @@ export default function Explorer() {
                   canExport={plan.canExport}
                   scenario={scenario}
                   onScenarioChange={setScenario}
+                  energy={energy}
+                  onEnergyChange={setEnergy}
+                  station={
+                    selected && climate
+                      ? stationForSubstation(climate, selected.id)
+                      : null
+                  }
+                  climateStatus={climateStatus}
                   costBand={selected ? costBands[selected.region] : undefined}
                   studies={plan.canExport ? studies : []}
                   studyError={studyError}
@@ -978,6 +1024,14 @@ export default function Explorer() {
                   canExport={false}
                   scenario={scenario}
                   onScenarioChange={setScenario}
+                  energy={energy}
+                  onEnergyChange={setEnergy}
+                  station={
+                    teaserSelected && climate
+                      ? stationForSubstation(climate, teaserSelected.id)
+                      : null
+                  }
+                  climateStatus={climateStatus}
                   costBand={
                     teaserSelected
                       ? costBands[teaserSelected.region]
@@ -1013,6 +1067,10 @@ export default function Explorer() {
           onExport={exportPrint}
           scenario={scenario}
           onScenarioChange={setScenario}
+          energy={energy}
+          onEnergyChange={setEnergy}
+          climateStatus={climateStatus}
+          stationFor={(id) => (climate ? stationForSubstation(climate, id) : null)}
           costBands={costBands}
           studies={studies}
         />

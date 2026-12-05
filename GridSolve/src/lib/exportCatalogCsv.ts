@@ -1,6 +1,12 @@
+import type { ClimateStation } from "@/lib/climate";
 import type { ScoredSubstation } from "@/lib/siteScore";
 import type { TwoAxisScore } from "@/lib/scores";
 import { nearestMonth, timingFor } from "@/lib/energization";
+import {
+  DEFAULT_ENERGY,
+  evaluateEnergyDraft,
+  type EnergyDraft,
+} from "@/lib/energy";
 import {
   evaluateScenario,
   type RegionalCostBand,
@@ -14,12 +20,14 @@ function cell(value: string | number | null | undefined): string {
   return s;
 }
 
-export function downloadCatalogCsv(
+export function buildCatalogCsv(
   rows: ScoredSubstation[],
   scoreOf: (s: ScoredSubstation) => TwoAxisScore,
   includeRisk: boolean,
   scenario: ScenarioDraft,
-  costBands: Record<string, RegionalCostBand>
+  costBands: Record<string, RegionalCostBand>,
+  energy: EnergyDraft = DEFAULT_ENERGY,
+  stationFor: (id: string) => ClimateStation | null = () => null
 ) {
   const headers = [
     "id",
@@ -45,6 +53,15 @@ export function downloadCatalogCsv(
     "scenario_shortfall_mw",
     "scenario_screening_cost_usd",
     "scenario_cost_basis",
+    "it_mw",
+    "cooling_architecture",
+    "utilization",
+    "annual_pue",
+    "peak_pue",
+    "annual_gwh",
+    "peak_facility_mw",
+    "free_cooling_hours",
+    "climate_station",
     "power",
     ...(includeRisk ? ["risk", "combined"] : []),
     "model_tier",
@@ -54,7 +71,7 @@ export function downloadCatalogCsv(
     "lng",
   ];
 
-  const lines = [
+  return [
     headers.join(","),
     ...rows.map((s) => {
       const two = scoreOf(s);
@@ -62,6 +79,8 @@ export function downloadCatalogCsv(
       const cod = timingFor(s.region)?.cod;
       const screened = evaluateScenario(scenario, s, band);
       const screen = screened && typeof screened !== "string" ? screened : null;
+      const facility = evaluateEnergyDraft(scenario, energy, stationFor(s.id));
+      const energyResult = facility && typeof facility !== "string" ? facility : null;
       const cols = [
         s.id,
         s.name,
@@ -86,6 +105,15 @@ export function downloadCatalogCsv(
         screen?.shortfallMw ?? "",
         screen?.hybridUsd != null ? Math.round(screen.hybridUsd) : "",
         screen?.costBasis ?? "",
+        energyResult ? energyResult.itMw : "",
+        energyResult ? energyResult.architecture : "",
+        energyResult ? energyResult.utilization : "",
+        energyResult ? energyResult.annualPue.toFixed(3) : "",
+        energyResult ? energyResult.peakPue.toFixed(3) : "",
+        energyResult ? energyResult.annualGwh.toFixed(1) : "",
+        energyResult ? energyResult.peakFacilityMw.toFixed(1) : "",
+        energyResult ? Math.round(energyResult.freeCoolingHours) : "",
+        energyResult ? energyResult.stationId : "",
         two.powerScore,
         ...(includeRisk ? [two.riskScore, two.combined] : []),
         s.modelTier,
@@ -96,9 +124,28 @@ export function downloadCatalogCsv(
       ];
       return cols.map(cell).join(",");
     }),
-  ];
+  ].join("\n");
+}
 
-  const blob = new Blob([lines.join("\n")], {
+export function downloadCatalogCsv(
+  rows: ScoredSubstation[],
+  scoreOf: (s: ScoredSubstation) => TwoAxisScore,
+  includeRisk: boolean,
+  scenario: ScenarioDraft,
+  costBands: Record<string, RegionalCostBand>,
+  energy: EnergyDraft = DEFAULT_ENERGY,
+  stationFor: (id: string) => ClimateStation | null = () => null
+) {
+  const csv = buildCatalogCsv(
+    rows,
+    scoreOf,
+    includeRisk,
+    scenario,
+    costBands,
+    energy,
+    stationFor
+  );
+  const blob = new Blob([csv], {
     type: "text/csv;charset=utf-8",
   });
   const url = URL.createObjectURL(blob);

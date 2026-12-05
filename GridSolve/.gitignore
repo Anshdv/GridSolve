@@ -19,6 +19,9 @@ gridsolve_model.py
 gridsolvemodel.py
 data/concordance-tuning.json
 
+# Hourly NOAA cache for scripts/build_climate_bins.py
+data/climate-cache/
+
 # OpenNext
 .open-next
 

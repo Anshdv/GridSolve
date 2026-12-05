@@ -1,0 +1,21 @@
+{
+  "source": "NOAA Integrated Surface Database, ISD-Lite",
+  "url": "https://noaa-isd-pds.s3.amazonaws.com/isd-lite/",
+  "history_url": "https://www.ncei.noaa.gov/pub/data/noaa/isd-history.csv",
+  "years": [
+    2019,
+    2024
+  ],
+  "bin_width_f": 5,
+  "cell_degrees": 2.5,
+  "station_count": 230,
+  "short_record_count": 36,
+  "substation_count": 4687,
+  "approximate_count": 61,
+  "max_distance_km": 556.9,
+  "median_distance_km": 92.9,
+  "selection": "US stations in the NOAA ISD history with a four-letter ICAO id whose record covers 2019\u20132024. One station per 2.5\u00b0 cell, the candidate nearest the cell center.",
+  "assignment": "Nearest station by great-circle distance to the plotted coordinates. Approximate sites use the county or state point the map uses.",
+  "short_record_rule": "Fewer than 3 years, fewer than 20,000 valid hours, or fewer than 7,000 hours in the average year.",
+  "wet_bulb": "Stull (2011) wet-bulb approximation from hourly air temperature and dew point."
+}

@@ -20,6 +20,7 @@ import QuadrantChart from "./QuadrantChart";
 import { useCanAnimate } from "@/components/Reveal";
 import CountUp from "@/components/CountUp";
 import { PrintFooter, PrintHeader } from "./PrintChrome";
+import { EnergyAssumptions, type ClimateStatus } from "./FacilityEnergy";
 import LoadScenarioFields from "./LoadScenarioFields";
 import { monthSpan, nearestMonth, timingFor } from "@/lib/energization";
 import {
@@ -30,6 +31,13 @@ import {
   type ScenarioDraft,
 } from "@/lib/scenario";
 import { matchStudy, type CustomerStudy } from "@/lib/customerStudy";
+import type { ClimateStation } from "@/lib/climate";
+import {
+  evaluateEnergyDraft,
+  formatMw,
+  type EnergyDraft,
+  type EnergyResult,
+} from "@/lib/energy";
 import { EIA_PLANTS, plantCostUsd } from "@/lib/onsiteCost";
 import { processClockFor } from "@/lib/processClock";
 
@@ -133,6 +141,10 @@ export default function CompareView({
   onExport,
   scenario,
   onScenarioChange,
+  energy,
+  onEnergyChange,
+  climateStatus,
+  stationFor,
   costBands,
   studies = [],
 }: {
@@ -145,6 +157,10 @@ export default function CompareView({
   onExport: () => void;
   scenario: ScenarioDraft;
   onScenarioChange: (next: ScenarioDraft) => void;
+  energy: EnergyDraft;
+  onEnergyChange: (next: EnergyDraft) => void;
+  climateStatus: ClimateStatus;
+  stationFor: (id: string) => ClimateStation | null;
   costBands: Record<string, RegionalCostBand>;
   studies?: CustomerStudy[];
 }) {
@@ -167,6 +183,11 @@ export default function CompareView({
   const isLeader = items.map(
     (s) => bestScore != null && s.scoreResult?.score === bestScore
   );
+  const readEnergy = (s: ScoredSubstation): EnergyResult | string | null | "loading" => {
+    if (climateStatus === "loading") return "loading";
+    if (climateStatus === "error") return "Climate data did not load.";
+    return evaluateEnergyDraft(scenario, energy, stationFor(s.id));
+  };
   const scenarioMetrics: Metric[] = [
     {
       key: "shortfall",
@@ -200,6 +221,40 @@ export default function CompareView({
         }
         const tag = result.costBasis === "regional" ? " regional" : "";
         return `${formatUsd(result.hybridUsd)}${tag}`;
+      },
+    },
+    {
+      key: "annualPue",
+      label: "Annual PUE",
+      unit: "facility energy / IT energy",
+      better: "low",
+      raw: (s) => {
+        const result = readEnergy(s);
+        return result && typeof result !== "string" ? result.annualPue : null;
+      },
+      fmt: (s) => {
+        const result = readEnergy(s);
+        if (result === "loading") return "…";
+        if (result == null) return "set a load";
+        if (typeof result === "string") return "—";
+        return result.annualPue.toFixed(2);
+      },
+    },
+    {
+      key: "peakFacility",
+      label: "Peak facility",
+      unit: "MW on the warmest temperature bin",
+      better: "low",
+      raw: (s) => {
+        const result = readEnergy(s);
+        return result && typeof result !== "string" ? result.peakFacilityMw : null;
+      },
+      fmt: (s) => {
+        const result = readEnergy(s);
+        if (result === "loading") return "…";
+        if (result == null) return "set a load";
+        if (typeof result === "string") return "—";
+        return `${formatMw(result.peakFacilityMw)} MW`;
       },
     },
   ];
@@ -271,8 +326,9 @@ export default function CompareView({
 
       <div className="no-print relative z-10 border-b border-white/[0.06] px-5 py-3 sm:px-8">
         <div className="mx-auto flex max-w-5xl flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div className="w-full max-w-sm">
+          <div className="w-full max-w-sm space-y-2">
             <LoadScenarioFields draft={scenario} onChange={onScenarioChange} />
+            <EnergyAssumptions energy={energy} onEnergyChange={onEnergyChange} />
           </div>
           <p className="max-w-sm font-tele text-[10px] leading-relaxed text-neutral-500">
             Same load on every column. On-site MW is an offset. EIA 2024
@@ -561,6 +617,16 @@ export default function CompareView({
                       ? formatUsd(study.costUsd)
                       : "no cost";
                 return `${cost}${study.inService ? `, in service ${study.inService}` : ""}`;
+              })}
+            />
+            <PrintRow
+              label="Facility energy"
+              cells={items.map((s) => {
+                const result = readEnergy(s);
+                if (result === "loading") return "Loading climate.";
+                if (result == null) return "No IT load entered.";
+                if (typeof result === "string") return result;
+                return `Annual PUE ${result.annualPue.toFixed(2)}. Peak ${formatMw(result.peakFacilityMw)} MW.`;
               })}
             />
             <PrintRow
