@@ -68,8 +68,9 @@ import TeaserContact from "@/components/explorer/TeaserContact";
 import SiteNav from "@/components/SiteNav";
 import { ExplorerScoreProvider } from "@/components/explorer/ExplorerScoreContext";
 import { useExplorerAccess } from "@/hooks/useExplorerAccess";
+import { COMPARE_LIMIT } from "@/lib/plans";
 import { loadClimate, stationForSubstation, type ClimateCatalog } from "@/lib/climate";
-import { downloadCatalogCsv } from "@/lib/exportCatalogCsv";
+import { downloadCatalogCsv, downloadCompareCsv } from "@/lib/exportCatalogCsv";
 import {
   DEFAULT_ENERGY,
   energyFromSearch,
@@ -557,7 +558,7 @@ export default function Explorer() {
     setCompareNames((prev) =>
       prev.includes(id)
         ? prev.filter((n) => n !== id)
-        : prev.length >= 4
+        : prev.length >= COMPARE_LIMIT
         ? prev
         : [...prev, id]
     );
@@ -580,6 +581,16 @@ export default function Explorer() {
 
   function exportPrint() {
     window.print();
+  }
+
+  function exportCompareCsv() {
+    if (!plan.canExport || !scoreOf) return;
+    downloadCompareCsv(
+      compareItems.slice(0, COMPARE_LIMIT),
+      scoreOf,
+      energy,
+      (id) => (climate ? stationForSubstation(climate, id) : null)
+    );
   }
 
   function exportCsv() {
@@ -878,7 +889,7 @@ export default function Explorer() {
           <div className="no-print flex items-center justify-between gap-3 border-b border-white/5 bg-blue-500/[0.06] px-5 py-2.5 text-xs">
             <span className="text-neutral-300">
               {compareNames.length} selected to compare
-              {compareNames.length >= 4 && " (max)"}
+              {compareNames.length >= COMPARE_LIMIT && " (max)"}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -926,7 +937,7 @@ export default function Explorer() {
               axisTerciles={allAxisTerciles}
               selectedName={selectedName}
               compareSet={compareSet}
-              compareFull={compareNames.length >= 4}
+              compareFull={compareNames.length >= COMPARE_LIMIT}
               onSelect={select}
               onToggleCompare={toggleCompare}
               canCompare={plan.canCompare}
@@ -1007,7 +1018,7 @@ export default function Explorer() {
               axisTerciles={allAxisTerciles}
               selectedName={selectedName}
               compareSet={compareSet}
-              compareFull={compareNames.length >= 4}
+              compareFull={compareNames.length >= COMPARE_LIMIT}
               onSelect={select}
               onToggleCompare={toggleCompare}
               canCompare={false}
@@ -1072,6 +1083,7 @@ export default function Explorer() {
           }}
           onClose={() => setCompareOpen(false)}
           onExport={exportPrint}
+          onExportCsv={exportCompareCsv}
           scenario={scenario}
           onScenarioChange={setScenario}
           energy={energy}

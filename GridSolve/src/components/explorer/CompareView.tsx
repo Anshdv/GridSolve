@@ -1,6 +1,6 @@
 "use client";
 
-// Side-by-side comparison of up to 4 substations, as a full-screen overlay.
+// Side-by-side comparison of up to 5 substations, as a full-screen overlay.
 // Styled to match the homepage's instrument-grade language: engineering-grid
 // backdrop, radial accent glow, mono telemetry readouts, and orchestrated
 // framer-motion reveals. Each substation is a column led by its GridSolve Site
@@ -139,6 +139,7 @@ export default function CompareView({
   onClear,
   onClose,
   onExport,
+  onExportCsv,
   scenario,
   onScenarioChange,
   energy,
@@ -155,6 +156,7 @@ export default function CompareView({
   onClear: () => void;
   onClose: () => void;
   onExport: () => void;
+  onExportCsv: () => void;
   scenario: ScenarioDraft;
   onScenarioChange: (next: ScenarioDraft) => void;
   energy: EnergyDraft;
@@ -316,6 +318,7 @@ export default function CompareView({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <GhostButton onClick={onExportCsv}>CSV</GhostButton>
           <GhostButton onClick={onExport}>Export</GhostButton>
           <GhostButton onClick={onClear}>Clear</GhostButton>
           <GhostButton onClick={onClose} variant="accent">

@@ -37,10 +37,13 @@ import {
   timingFor,
 } from "@/lib/energization";
 import type { ClimateStation } from "@/lib/climate";
+import { COST_NOTE, gridFit, interconnectionCostUsd } from "@/lib/decision";
 import {
+  ARCHITECTURES,
   energyPagePath,
   evaluateEnergyDraft,
-  formatMw,
+  formatSig,
+  formatUsd as formatEstimateUsd,
   type EnergyDraft,
   type EnergyResult,
 } from "@/lib/energy";
@@ -471,17 +474,6 @@ export default function DetailPanel({
           hasActiveQueue={s.hasActiveQueue}
         />
         <OnsitePlants onsiteMw={scenarioResult?.onsiteMw ?? 0} />
-        <p className="mt-3 text-[11px] leading-relaxed text-neutral-400">
-          <Link
-            href={energyPagePath(s.id, scenario, energy)}
-            className="text-neutral-200 underline decoration-white/20 underline-offset-2 hover:text-white"
-          >
-            Open the energy model
-          </Link>
-          {energyResult
-            ? ` · annual PUE ${energyResult.annualPue.toFixed(2)} · peak ${formatMw(energyResult.peakFacilityMw)} MW`
-            : ". A diagram of where power from this substation goes."}
-        </p>
       </Block>
       {canAddStudy && onStudyText && onStudyClear && (
         <Block title="Your study">
@@ -496,6 +488,75 @@ export default function DetailPanel({
           )}
         </Block>
       )}
+      </Section>
+
+      <Section title="Energy">
+        <Block title="Balance for this load" first>
+          <p className="text-[11px] leading-relaxed text-neutral-500">
+            Where power from this substation would go for the IT nameplate:
+            servers, the cooling plant, fans and pumps, and electrical losses.
+          </p>
+          {climateStatus === "loading" && (
+            <p className="mt-2 text-[11px] text-neutral-500">Loading climate for this site.</p>
+          )}
+          {climateStatus === "error" && (
+            <p className="mt-2 text-[11px] text-amber-200">Climate data did not load.</p>
+          )}
+          {climateStatus === "ready" && typeof energyEval === "string" && (
+            <p className="mt-2 text-[11px] text-amber-200">{energyEval}</p>
+          )}
+          {climateStatus === "ready" && energyEval == null && (
+            <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
+              Open the energy model and choose 20, 50, 100, or 300 MW, or a custom IT nameplate. Queued MW is not the load.
+            </p>
+          )}
+          {energyResult && (
+            <>
+              <div className="mt-3 grid grid-cols-2 gap-4">
+                <div>
+                  <div className="font-tele text-2xl font-medium text-white tabular-nums">
+                    {formatSig(energyResult.peakFacilityMw)}
+                    <span className="ml-1 text-xs font-normal text-neutral-400">MW</span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-neutral-500">Peak request, estimate</div>
+                </div>
+                <div>
+                  <div className="font-tele text-2xl font-medium text-white tabular-nums">
+                    {formatEstimateUsd(
+                      interconnectionCostUsd(
+                        energyResult.peakFacilityMw,
+                        s.medianNetworkCostPerKw
+                      )
+                    )}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-neutral-500">{COST_NOTE}</div>
+                </div>
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
+                <Field
+                  label="Grid fit"
+                  value={
+                    gridFit(energyResult.peakFacilityMw, s.adjustedMw, s.hasActiveQueue) ?? "—"
+                  }
+                />
+                <Field label="Adjusted queue" value={s.hasActiveQueue ? `${formatSig(s.adjustedMw)} MW` : "—"} />
+                <Field label="Annual energy" value={`${formatSig(energyResult.annualGwh)} GWh`} />
+                <Field label="Annual PUE" value={formatSig(energyResult.annualPue)} />
+                <Field label="Peak PUE" value={formatSig(energyResult.peakPue)} />
+                <Field label="Plant" value={ARCHITECTURES[energyResult.architecture].label} />
+              </dl>
+              <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
+                Adjusted queue MW is not hosting capacity and not unused headroom.
+              </p>
+            </>
+          )}
+          <Link
+            href={energyPagePath(s.id, scenario, energy)}
+            className="mt-3 inline-block text-[11px] text-neutral-200 underline decoration-white/20 underline-offset-2 hover:text-white"
+          >
+            Open the energy model
+          </Link>
+        </Block>
       </Section>
 
       <Section title="Connection">
@@ -908,7 +969,7 @@ function printEnergy(
     ? `${station.name}, ${station.yearStart}–${station.yearEnd}.`
     : "";
   const approx = approximate ? " Coordinates are approximate." : "";
-  return `Annual PUE ${evaluation.annualPue.toFixed(2)}. Peak facility ${formatMw(evaluation.peakFacilityMw)} MW on the warmest bin. ${place}${approx} Planning estimate, not a metered PUE.`;
+  return `Annual PUE ${formatSig(evaluation.annualPue)}. Peak request ${formatSig(evaluation.peakFacilityMw)} MW, estimate, on the warmest bin. ${place}${approx} Planning estimate, not a metered PUE.`;
 }
 
 function printOnsite(onsiteMw: number): string {

@@ -2,9 +2,11 @@ import type { ClimateStation } from "@/lib/climate";
 import type { ScoredSubstation } from "@/lib/siteScore";
 import type { TwoAxisScore } from "@/lib/scores";
 import { nearestMonth, timingFor } from "@/lib/energization";
+import { gridFit, interconnectionCostUsd } from "@/lib/decision";
 import {
   DEFAULT_ENERGY,
   evaluateEnergyDraft,
+  formatSig,
   type EnergyDraft,
 } from "@/lib/energy";
 import {
@@ -125,6 +127,76 @@ export function buildCatalogCsv(
       return cols.map(cell).join(",");
     }),
   ].join("\n");
+}
+
+export function buildCompareCsv(
+  rows: ScoredSubstation[],
+  energy: EnergyDraft = DEFAULT_ENERGY,
+  stationFor: (id: string) => ClimateStation | null = () => null
+) {
+  const headers = [
+    "name",
+    "county",
+    "state",
+    "region",
+    "it_mw",
+    "peak_request_mw",
+    "annual_gwh",
+    "annual_pue",
+    "peak_pue",
+    "grid_fit",
+    "adjusted_mw",
+    "interconnection_cost_usd",
+    "model_tier",
+    "region_concordance",
+    "climate_station",
+    "disclaimer",
+  ];
+  const limited = rows.slice(0, 5);
+  return [
+    headers.join(","),
+    ...limited.map((s) => {
+      const facility = evaluateEnergyDraft({ targetMw: "", onsiteMw: "" }, energy, stationFor(s.id));
+      const result = facility && typeof facility !== "string" ? facility : null;
+      const fit = result ? gridFit(result.peakFacilityMw, s.adjustedMw, s.hasActiveQueue) : null;
+      const cost = result ? interconnectionCostUsd(result.peakFacilityMw, s.medianNetworkCostPerKw) : null;
+      const cols = [
+        s.name,
+        s.county,
+        s.state,
+        s.region,
+        result ? result.itMw : "—",
+        result ? formatSig(result.peakFacilityMw) : "—",
+        result ? formatSig(result.annualGwh) : "—",
+        result ? formatSig(result.annualPue) : "—",
+        result ? formatSig(result.peakPue) : "—",
+        fit ?? "—",
+        s.hasActiveQueue ? formatSig(s.adjustedMw) : "—",
+        cost == null ? "—" : String(Math.round(cost)),
+        s.modelTier,
+        formatSig(s.regionConcordance),
+        result ? result.stationId : "—",
+        "Planning estimate. Historical median, not a quote. Adjusted MW is not hosting capacity.",
+      ];
+      return cols.map(cell).join(",");
+    }),
+  ].join("\n");
+}
+
+export function downloadCompareCsv(
+  rows: ScoredSubstation[],
+  _scoreOf: (s: ScoredSubstation) => TwoAxisScore,
+  energy: EnergyDraft,
+  stationFor: (id: string) => ClimateStation | null
+) {
+  const csv = buildCompareCsv(rows, energy, stationFor);
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `gridsolve-compare-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 export function downloadCatalogCsv(

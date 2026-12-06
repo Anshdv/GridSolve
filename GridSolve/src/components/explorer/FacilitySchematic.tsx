@@ -4,7 +4,7 @@ import {
   ARCHITECTURES,
   HOURS_PER_YEAR,
   ROOM_OVERHEAD,
-  formatMw,
+  formatSig,
   type CoolingArchitecture,
   type EnergyFlows,
 } from "@/lib/energy";
@@ -20,10 +20,7 @@ const LINE = "rgba(255,255,255,0.42)";
 const PANEL = "#101218";
 
 function formatAmount(n: number, unit: "MW" | "GWh"): string {
-  if (unit === "MW") return `${formatMw(n)} MW`;
-  const rounded = n >= 100 ? Math.round(n) : Math.round(n * 10) / 10;
-  const text = Number.isInteger(rounded) ? rounded.toLocaleString() : rounded.toFixed(1);
-  return `${text} GWh`;
+  return `${formatSig(n)} ${unit}`;
 }
 
 function percent(part: number, total: number): string {
@@ -124,14 +121,14 @@ export default function FacilitySchematic({
   const economizerShare = flows.freeCoolingHours / HOURS_PER_YEAR;
   const kwPerTon =
     view === "peak" && !flows.peakFreeCooling && flows.peakCop
-      ? `${(3.517 / flows.peakCop).toFixed(2)} kW/ton`
+      ? `${formatSig(3.517 / flows.peakCop)} kW/ton`
       : null;
   const copLabel =
     view === "peak"
       ? flows.peakFreeCooling
         ? "Compressor off"
-        : `COP ${flows.peakCop?.toFixed(2)}`
-      : `Off ${Math.round(flows.freeCoolingHours).toLocaleString()} h`;
+        : `COP ${formatSig(flows.peakCop)}`
+      : `Off ${formatSig(flows.freeCoolingHours)} h`;
   const ambientLine = view === "peak" ? binRange(flows.warmestBinF) : "Year mix";
   const summary = [
     `${view === "peak" ? "Peak demand" : "Annual energy"}.`,
@@ -141,8 +138,8 @@ export default function FacilitySchematic({
     `Fans and pumps ${formatAmount(shares.transport, unit)}.`,
     `UPS and distribution ${formatAmount(shares.loss, unit)}.`,
     `Heat rejected ${formatAmount(heat, unit)} thermal.`,
-    `Annual PUE ${flows.annualPue.toFixed(2)}.`,
-    `Peak facility ${formatMw(flows.peakFacilityMw)} MW.`,
+    `Annual PUE ${formatSig(flows.annualPue)}.`,
+    `Peak facility ${formatSig(flows.peakFacilityMw)} MW.`,
   ].join(" ");
 
   const machine = architecture === "liquid" ? "Coolant unit" : "Chiller";
@@ -320,15 +317,15 @@ export default function FacilitySchematic({
           </text>
 
           <line x1="166" y1="436" x2="944" y2="436" stroke="rgba(255,255,255,0.14)" />
-          <Stamp x={176} y={460} label="Peak facility" value={`${formatMw(flows.peakFacilityMw)} MW`} />
+          <Stamp x={176} y={460} label="Peak facility" value={`${formatSig(flows.peakFacilityMw)} MW`} />
           <Stamp x={360} y={460} label="Annual energy" value={formatAmount(flows.annualGwh, "GWh")} />
-          <Stamp x={560} y={460} label="Annual PUE" value={flows.annualPue.toFixed(2)} />
-          <Stamp x={740} y={460} label="Peak PUE" value={flows.peakPue.toFixed(2)} />
+          <Stamp x={560} y={460} label="Annual PUE" value={formatSig(flows.annualPue)} />
+          <Stamp x={740} y={460} label="Peak PUE" value={formatSig(flows.peakPue)} />
           <Stamp
             x={176}
             y={508}
             label="Economizer"
-            value={`${Math.round(flows.freeCoolingHours).toLocaleString()} h · ${Math.round(economizerShare * 100)}%`}
+            value={`${formatSig(flows.freeCoolingHours)} h · ${formatSig(economizerShare * 100)}%`}
           />
           <Stamp x={360} y={508} label="Heat rejected" value={`${formatAmount(heat, unit)} thermal`} />
           <Stamp x={560} y={508} label="Design condition" value={binRange(flows.warmestBinF)} />

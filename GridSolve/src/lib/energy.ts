@@ -109,20 +109,41 @@ export const ARCHITECTURE_LIST = [
   ARCHITECTURES.liquid,
 ] as const;
 
+/** IT nameplate choices on the energy screen. Queued MW is never one of them. */
+export const IT_PRESETS = [20, 50, 100, 300] as const;
+
+/** Used only when the energy page is opened with no `it` param. */
+export const ENERGY_PAGE_IT_DEFAULT = "100";
+
+export type AssumptionDraft = {
+  roomOverhead?: string;
+  electricalLoss?: string;
+  transportFree?: string;
+  transportMechanical?: string;
+  secondLawEfficiency?: string;
+  copMin?: string;
+  copMax?: string;
+  freeCoolingApproachF?: string;
+  freeCoolingSetpointF?: string;
+  evaporatorF?: string;
+  condenserApproachF?: string;
+};
+
 export type EnergyDraft = {
   architecture: CoolingArchitecture;
   utilization: string;
-  /**
-   * When set, IT nameplate stays here after peak facility MW is copied onto
-   * the queue target. Blank means the target load is the IT nameplate.
-   */
+  /** IT nameplate. Blank means no load yet — not the queue target. */
   itMw: string;
+  /** IT megawatts added each year after the nameplate. Blank draws no ramp. */
+  rampMw?: string;
+  assumptions?: AssumptionDraft;
 };
 
 export const DEFAULT_ENERGY: EnergyDraft = {
   architecture: "air",
   utilization: String(UTILIZATION_DEFAULT),
   itMw: "",
+  rampMw: "",
 };
 
 export type EnergyResult = {
@@ -141,16 +162,54 @@ export type EnergyResult = {
 
 const ARCH_IDS: readonly CoolingArchitecture[] = ["air", "water", "liquid"];
 
+const ASSUMPTION_PARAMS: readonly [keyof AssumptionDraft, string][] = [
+  ["roomOverhead", "oh"],
+  ["electricalLoss", "loss"],
+  ["transportFree", "tfree"],
+  ["transportMechanical", "tmech"],
+  ["secondLawEfficiency", "eta"],
+  ["copMin", "cmin"],
+  ["copMax", "cmax"],
+  ["freeCoolingApproachF", "fca"],
+  ["freeCoolingSetpointF", "fcs"],
+  ["evaporatorF", "evap"],
+  ["condenserApproachF", "capp"],
+];
+
+export function defaultAssumptionDraft(architecture: CoolingArchitecture): Required<AssumptionDraft> {
+  const plant = ARCHITECTURES[architecture];
+  return {
+    roomOverhead: String(ROOM_OVERHEAD),
+    electricalLoss: String(ELECTRICAL_LOSS),
+    transportFree: String(TRANSPORT_FREE),
+    transportMechanical: String(TRANSPORT_MECHANICAL),
+    secondLawEfficiency: String(SECOND_LAW_EFFICIENCY),
+    copMin: String(COP_MIN),
+    copMax: String(COP_MAX),
+    freeCoolingApproachF: String(plant.freeCoolingApproachF),
+    freeCoolingSetpointF: String(plant.freeCoolingSetpointF),
+    evaporatorF: String(plant.evaporatorF),
+    condenserApproachF: String(plant.condenserApproachF),
+  };
+}
+
 export function energyFromSearch(params: URLSearchParams): EnergyDraft {
   const arch = params.get("arch");
   const architecture = ARCH_IDS.includes(arch as CoolingArchitecture)
     ? (arch as CoolingArchitecture)
     : DEFAULT_ENERGY.architecture;
   const util = params.get("util");
+  const assumptions: AssumptionDraft = {};
+  for (const [key, param] of ASSUMPTION_PARAMS) {
+    const value = params.get(param);
+    if (value != null && value.trim() !== "") assumptions[key] = value;
+  }
   return {
     architecture,
     utilization: util != null && util.trim() !== "" ? util : DEFAULT_ENERGY.utilization,
     itMw: params.get("it") ?? "",
+    rampMw: params.get("ramp") ?? "",
+    assumptions,
   };
 }
 
@@ -197,6 +256,41 @@ export function writeEnergySearch(url: URL, draft: EnergyDraft) {
   const it = draft.itMw.trim();
   if (it) url.searchParams.set("it", it);
   else url.searchParams.delete("it");
+  const ramp = draft.rampMw?.trim() ?? "";
+  if (ramp) url.searchParams.set("ramp", ramp);
+  else url.searchParams.delete("ramp");
+  const defaults = defaultAssumptionDraft(draft.architecture);
+  for (const [key, param] of ASSUMPTION_PARAMS) {
+    const value = draft.assumptions?.[key]?.trim() ?? "";
+    if (value && value !== defaults[key]) url.searchParams.set(param, value);
+    else url.searchParams.delete(param);
+  }
+}
+
+/** Three significant figures. Null, NaN, and non-finite values are an em dash. */
+export function formatSig(value: number | null | undefined, figures = 3): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  if (value === 0) return "0";
+  const precise = value.toPrecision(figures);
+  if (/e/i.test(precise)) {
+    return Number(precise).toLocaleString("en-US", { maximumSignificantDigits: figures });
+  }
+  const negative = precise.startsWith("-");
+  const body = negative ? precise.slice(1) : precise;
+  const [intPart, frac] = body.split(".");
+  const grouped = Number(intPart).toLocaleString("en-US");
+  const text = frac != null ? `${grouped}.${frac}` : grouped;
+  return negative ? `-${text}` : text;
+}
+
+export function formatUsd(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  const n = Number(value.toPrecision(3));
+  return n.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : 2,
+  });
 }
 
 export function formatMw(n: number): string {
@@ -208,27 +302,186 @@ export function fahrenheitToKelvin(f: number): number {
   return ((f - 32) * 5) / 9 + 273.15;
 }
 
+export type AssumptionValues = {
+  roomOverhead: number;
+  electricalLoss: number;
+  transportFree: number;
+  transportMechanical: number;
+  secondLawEfficiency: number;
+  copMin: number;
+  copMax: number;
+  freeCoolingApproachF: number;
+  freeCoolingSetpointF: number;
+  evaporatorF: number;
+  condenserApproachF: number;
+};
+
+/** Shifts around the edited base. Low uses less facility power; high uses more. IT does not move. */
+export const RANGE_SHIFT = {
+  low: {
+    roomOverhead: -0.01,
+    electricalLoss: -0.02,
+    transportFree: -0.015,
+    transportMechanical: -0.03,
+    secondLawEfficiency: 0.15,
+  },
+  high: {
+    roomOverhead: 0.02,
+    electricalLoss: 0.03,
+    transportFree: 0.02,
+    transportMechanical: 0.04,
+    secondLawEfficiency: -0.15,
+  },
+} as const;
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, n));
+}
+
+function readNumber(
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number
+): number | string {
+  if (raw == null || raw.trim() === "") return fallback;
+  if (!/^-?\d+(\.\d+)?$/.test(raw.trim())) return "invalid";
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < min || n > max) return "invalid";
+  return n;
+}
+
+export function resolveAssumptions(
+  architecture: CoolingArchitecture,
+  draft?: AssumptionDraft
+): AssumptionValues | string {
+  const defaults = defaultAssumptionDraft(architecture);
+  const roomOverhead = readNumber(draft?.roomOverhead, Number(defaults.roomOverhead), 0, 0.3);
+  const electricalLoss = readNumber(draft?.electricalLoss, Number(defaults.electricalLoss), 0, 0.25);
+  const transportFree = readNumber(draft?.transportFree, Number(defaults.transportFree), 0, 0.3);
+  const transportMechanical = readNumber(
+    draft?.transportMechanical,
+    Number(defaults.transportMechanical),
+    0,
+    0.3
+  );
+  const secondLawEfficiency = readNumber(
+    draft?.secondLawEfficiency,
+    Number(defaults.secondLawEfficiency),
+    0.2,
+    0.8
+  );
+  const copMin = readNumber(draft?.copMin, Number(defaults.copMin), 1, 20);
+  const copMax = readNumber(draft?.copMax, Number(defaults.copMax), 1, 20);
+  const freeCoolingApproachF = readNumber(
+    draft?.freeCoolingApproachF,
+    Number(defaults.freeCoolingApproachF),
+    0,
+    40
+  );
+  const freeCoolingSetpointF = readNumber(
+    draft?.freeCoolingSetpointF,
+    Number(defaults.freeCoolingSetpointF),
+    0,
+    120
+  );
+  const evaporatorF = readNumber(draft?.evaporatorF, Number(defaults.evaporatorF), 0, 120);
+  const condenserApproachF = readNumber(
+    draft?.condenserApproachF,
+    Number(defaults.condenserApproachF),
+    0,
+    40
+  );
+  const values = [
+    roomOverhead,
+    electricalLoss,
+    transportFree,
+    transportMechanical,
+    secondLawEfficiency,
+    copMin,
+    copMax,
+    freeCoolingApproachF,
+    freeCoolingSetpointF,
+    evaporatorF,
+    condenserApproachF,
+  ];
+  if (values.some((value) => value === "invalid")) {
+    return "One assumption is outside the range listed beside it.";
+  }
+  if (typeof copMin === "number" && typeof copMax === "number" && copMin > copMax) {
+    return "COP minimum cannot be above COP maximum.";
+  }
+  return {
+    roomOverhead: roomOverhead as number,
+    electricalLoss: electricalLoss as number,
+    transportFree: transportFree as number,
+    transportMechanical: transportMechanical as number,
+    secondLawEfficiency: secondLawEfficiency as number,
+    copMin: copMin as number,
+    copMax: copMax as number,
+    freeCoolingApproachF: freeCoolingApproachF as number,
+    freeCoolingSetpointF: freeCoolingSetpointF as number,
+    evaporatorF: evaporatorF as number,
+    condenserApproachF: condenserApproachF as number,
+  };
+}
+
+/** Shared losses stay. Plant setpoints stay with the architecture they belong to. */
+export function assumptionsForArchitecture(
+  selected: CoolingArchitecture,
+  target: CoolingArchitecture,
+  values: AssumptionValues
+): AssumptionValues {
+  if (selected === target) return values;
+  const plant = ARCHITECTURES[target];
+  return {
+    ...values,
+    freeCoolingApproachF: plant.freeCoolingApproachF,
+    freeCoolingSetpointF: plant.freeCoolingSetpointF,
+    evaporatorF: plant.evaporatorF,
+    condenserApproachF: plant.condenserApproachF,
+  };
+}
+
+export function shiftAssumptions(
+  base: AssumptionValues,
+  direction: "low" | "high"
+): AssumptionValues {
+  const shift = RANGE_SHIFT[direction];
+  return {
+    ...base,
+    roomOverhead: clamp(base.roomOverhead + shift.roomOverhead, 0, 0.3),
+    electricalLoss: clamp(base.electricalLoss + shift.electricalLoss, 0, 0.25),
+    transportFree: clamp(base.transportFree + shift.transportFree, 0, 0.3),
+    transportMechanical: clamp(base.transportMechanical + shift.transportMechanical, 0, 0.3),
+    secondLawEfficiency: clamp(base.secondLawEfficiency + shift.secondLawEfficiency, 0.2, 0.8),
+  };
+}
+
 export function isFreeCooling(
   outdoorF: number,
-  architecture: CoolingArchitecture
+  architecture: CoolingArchitecture,
+  assumptions?: AssumptionValues
 ): boolean {
-  const spec = ARCHITECTURES[architecture];
+  const spec = assumptions ?? resolveAssumptions(architecture);
+  if (typeof spec === "string") return false;
   return outdoorF + spec.freeCoolingApproachF <= spec.freeCoolingSetpointF;
 }
 
 /** Null when the compressor is off: free cooling, or no positive lift. */
 export function chillerCop(
   outdoorF: number,
-  architecture: CoolingArchitecture
+  architecture: CoolingArchitecture,
+  assumptions?: AssumptionValues
 ): number | null {
-  if (isFreeCooling(outdoorF, architecture)) return null;
-  const spec = ARCHITECTURES[architecture];
+  const spec = assumptions ?? (resolveAssumptions(architecture) as AssumptionValues);
+  if (isFreeCooling(outdoorF, architecture, spec)) return null;
   const tCold = fahrenheitToKelvin(spec.evaporatorF);
   const tHot = fahrenheitToKelvin(outdoorF + spec.condenserApproachF);
   const lift = tHot - tCold;
   if (lift <= 0) return null;
-  const cop = SECOND_LAW_EFFICIENCY * (tCold / lift);
-  return Math.min(COP_MAX, Math.max(COP_MIN, cop));
+  const cop = spec.secondLawEfficiency * (tCold / lift);
+  return Math.min(spec.copMax, Math.max(spec.copMin, cop));
 }
 
 export function binOutdoorF(bin: ClimateBin, architecture: CoolingArchitecture): number {
@@ -256,14 +509,16 @@ export type EnergyFlows = EnergyResult & {
 export function powerSplit(
   itMw: number,
   outdoorF: number,
-  architecture: CoolingArchitecture
+  architecture: CoolingArchitecture,
+  assumptions?: AssumptionValues
 ): FlowShares & { cop: number | null; freeCooling: boolean } {
-  const cop = chillerCop(outdoorF, architecture);
+  const spec = assumptions ?? (resolveAssumptions(architecture) as AssumptionValues);
+  const cop = chillerCop(outdoorF, architecture, spec);
   const freeCooling = cop == null;
   const it = itMw;
-  const cooling = freeCooling ? 0 : (itMw * (1 + ROOM_OVERHEAD)) / cop;
-  const transport = itMw * (freeCooling ? TRANSPORT_FREE : TRANSPORT_MECHANICAL);
-  const loss = itMw * ELECTRICAL_LOSS;
+  const cooling = freeCooling ? 0 : (itMw * (1 + spec.roomOverhead)) / cop;
+  const transport = itMw * (freeCooling ? spec.transportFree : spec.transportMechanical);
+  const loss = itMw * spec.electricalLoss;
   return {
     it,
     cooling,
@@ -290,7 +545,8 @@ export type LoadBin = {
 export function loadProfile(
   itMw: number,
   architecture: CoolingArchitecture,
-  station: ClimateStation
+  station: ClimateStation,
+  assumptions?: AssumptionValues
 ): LoadBin[] {
   const weight = station.bins.reduce((sum, bin) => sum + bin.hours, 0);
   return [...station.bins]
@@ -298,7 +554,7 @@ export function loadProfile(
     .sort((a, b) => a.dbF - b.dbF)
     .map((bin) => {
       const outdoorF = binOutdoorF(bin, architecture);
-      const split = powerSplit(itMw, outdoorF, architecture);
+      const split = powerSplit(itMw, outdoorF, architecture, assumptions);
       return {
         dbF: bin.dbF,
         outdoorF,
@@ -313,9 +569,10 @@ export function loadProfile(
 export function facilityPowerMw(
   itMw: number,
   outdoorF: number,
-  architecture: CoolingArchitecture
+  architecture: CoolingArchitecture,
+  assumptions?: AssumptionValues
 ): { mw: number; cop: number | null; freeCooling: boolean } {
-  const split = powerSplit(itMw, outdoorF, architecture);
+  const split = powerSplit(itMw, outdoorF, architecture, assumptions);
   return { mw: split.total, cop: split.cop, freeCooling: split.freeCooling };
 }
 
@@ -351,13 +608,12 @@ export function parseUtilization(raw: string): number | "invalid" {
   return parsed === "empty" ? "invalid" : parsed;
 }
 
-/** IT nameplate: the pinned figure, or the queue target when nothing is pinned. */
+/** IT nameplate from the energy draft only. The queue target is not a fallback. */
 export function resolveItMw(
   energy: EnergyDraft,
-  scenario: ScenarioDraft
+  _scenario?: ScenarioDraft
 ): number | "empty" | "invalid" {
-  const raw = energy.itMw.trim() !== "" ? energy.itMw : scenario.targetMw;
-  return parsePositive(raw, MW_MAX);
+  return parsePositive(energy.itMw, MW_MAX);
 }
 
 /**
@@ -368,7 +624,8 @@ export function evaluateFlows(
   itMw: number | null,
   architecture: CoolingArchitecture,
   utilization: number,
-  station: ClimateStation | null
+  station: ClimateStation | null,
+  assumptions?: AssumptionValues
 ): EnergyFlows | string | null {
   if (itMw == null) return null;
   if (!Number.isFinite(itMw) || itMw <= 0 || itMw > MW_MAX) {
@@ -389,13 +646,13 @@ export function evaluateFlows(
   let freeCoolingHours = 0;
   for (const bin of station.bins) {
     const hours = (bin.hours / weight) * HOURS_PER_YEAR;
-    const part = powerSplit(itAnnual, binOutdoorF(bin, architecture), architecture);
+    const part = powerSplit(itAnnual, binOutdoorF(bin, architecture), architecture, assumptions);
     addShares(annual, part, hours);
     if (part.freeCooling) freeCoolingHours += hours;
   }
   const itMwh = itAnnual * HOURS_PER_YEAR;
   const warm = peakBin(station.bins);
-  const peakSplit = powerSplit(itMw, binOutdoorF(warm, architecture), architecture);
+  const peakSplit = powerSplit(itMw, binOutdoorF(warm, architecture), architecture, assumptions);
   const peak: FlowShares = {
     it: peakSplit.it,
     cooling: peakSplit.cooling,
@@ -445,7 +702,43 @@ export function evaluateFlowsDraft(
   if (utilization === "invalid") {
     return "Utilization must be greater than 0 and at most 1.";
   }
-  return evaluateFlows(it, energy.architecture, utilization, station);
+  const assumptions = resolveAssumptions(energy.architecture, energy.assumptions);
+  if (typeof assumptions === "string") return assumptions;
+  return evaluateFlows(it, energy.architecture, utilization, station, assumptions);
+}
+
+export type EnergyBand = {
+  low: EnergyFlows;
+  base: EnergyFlows;
+  high: EnergyFlows;
+};
+
+/** Base case plus the low and high facility-power cases. Null or a string matches evaluateFlows. */
+export function evaluateBand(
+  itMw: number | null,
+  architecture: CoolingArchitecture,
+  utilization: number,
+  station: ClimateStation | null,
+  assumptions?: AssumptionValues
+): EnergyBand | string | null {
+  const spec = assumptions ?? (resolveAssumptions(architecture) as AssumptionValues);
+  const base = evaluateFlows(itMw, architecture, utilization, station, spec);
+  if (base == null || typeof base === "string") return base;
+  const low = evaluateFlows(itMw, architecture, utilization, station, shiftAssumptions(spec, "low"));
+  const high = evaluateFlows(itMw, architecture, utilization, station, shiftAssumptions(spec, "high"));
+  if (low == null || typeof low === "string" || high == null || typeof high === "string") {
+    return { low: base, base, high: base };
+  }
+  return { low, base, high };
+}
+
+/** The printed range always brackets the base case. */
+export function envelope(base: number, low: number, high: number): { low: number; base: number; high: number } {
+  const finite = [low, base, high].filter((n) => Number.isFinite(n));
+  if (finite.length === 0 || !Number.isFinite(base)) {
+    return { low: Number.NaN, base: Number.NaN, high: Number.NaN };
+  }
+  return { low: Math.min(...finite), base, high: Math.max(...finite) };
 }
 
 export function evaluateEnergyDraft(

@@ -13,13 +13,27 @@ import {
   TRANSPORT_FREE,
   TRANSPORT_MECHANICAL,
   chillerCop,
+  envelope,
+  evaluateBand,
   evaluateEnergy,
   evaluateEnergyDraft,
   evaluateFlows,
+  formatSig,
   loadProfile,
   powerSplit,
+  resolveItMw,
   type EnergyResult,
 } from "./energy";
+import {
+  annualCo2Tonnes,
+  annualEnergyCostUsd,
+  coolingWaterGallons,
+  distanceMiles,
+  gridFit,
+  interconnectionCostUsd,
+  peakMatchesChart,
+  rampSeries,
+} from "./decision";
 import { EMPTY_SCENARIO } from "./scenario";
 
 function kelvin(f: number): number {
@@ -209,7 +223,7 @@ describe("catalog csv", () => {
       false,
       { targetMw: "10", onsiteMw: "" },
       {},
-      { architecture: "air", utilization: "1", itMw: "" },
+      { architecture: "air", utilization: "1", itMw: "10" },
       () => climate
     );
     const [header, line] = csv.split("\n");
@@ -254,5 +268,73 @@ describe("catalog csv", () => {
     assert.equal(profile[1].freeCooling, false);
     assert.ok(profile[1].facilityMw > profile[0].facilityMw);
     assert.ok(profile[1].coolingMw > 0);
+    const flows = evaluateFlows(10, "air", 0.9, climate);
+    if (flows == null || typeof flows === "string") throw new Error("expected flows");
+    const peakBar = profile.reduce((best, bin) => (bin.dbF > best.dbF ? bin : best));
+    assert.ok(peakMatchesChart(flows, peakBar.facilityMw));
+    assert.equal(formatSig(peakBar.facilityMw), formatSig(flows.peakFacilityMw));
+    assert.equal(formatSig(flows.annualPue), formatSig(flows.annual.total / (flows.annual.it)));
+  });
+
+  it("does not treat the queue target as the IT load", () => {
+    assert.equal(
+      resolveItMw({ architecture: "air", utilization: "0.9", itMw: "" }, { targetMw: "80", onsiteMw: "" }),
+      "empty"
+    );
+    assert.equal(
+      evaluateEnergyDraft(
+        { targetMw: "80", onsiteMw: "" },
+        { architecture: "air", utilization: "1", itMw: "" },
+        station("x", [{ dbF: 90, wbF: 70, hours: 8760 }])
+      ),
+      null
+    );
+  });
+
+  it("rounds to three significant figures and brackets peak and annual energy", () => {
+    assert.equal(formatSig(null), "—");
+    assert.equal(formatSig(Number.NaN), "—");
+    assert.equal(formatSig(145.333), "145");
+    assert.equal(formatSig(1.1), "1.10");
+    const climate = station("hot", [{ dbF: 95, wbF: 75, hours: 8760 }]);
+    const band = evaluateBand(100, "air", 0.9, climate);
+    if (band == null || typeof band === "string") throw new Error("expected a band");
+    const peak = envelope(band.base.peakFacilityMw, band.low.peakFacilityMw, band.high.peakFacilityMw);
+    const annual = envelope(band.base.annualGwh, band.low.annualGwh, band.high.annualGwh);
+    assert.ok(peak.low <= peak.base && peak.base <= peak.high);
+    assert.ok(annual.low <= annual.base && annual.base <= annual.high);
+    assert.ok(peak.low < peak.high);
+    for (const n of [peak.low, peak.base, peak.high, annual.low, annual.base, annual.high, band.base.annualPue]) {
+      assert.equal(Number.isFinite(n), true);
+      assert.equal(formatSig(n).includes("NaN"), false);
+    }
+  });
+
+  it("scores grid fit, historical cost, water, rates, and the ramp against adjusted MW", () => {
+    assert.equal(gridFit(50, 100, true), "fits");
+    assert.equal(gridFit(90, 100, true), "tight");
+    assert.equal(gridFit(120, 100, true), "exceeds");
+    assert.equal(gridFit(50, 100, false), null);
+    assert.equal(gridFit(50, null, true), null);
+    close(interconnectionCostUsd(10, 100) as number, 1_000_000);
+    assert.equal(interconnectionCostUsd(10, null), null);
+    assert.equal(coolingWaterGallons("air", 87.6, 0.02), 0);
+    assert.equal(coolingWaterGallons("liquid", 87.6, 0.02), 0);
+    const water = coolingWaterGallons("water", 87.6, 0.02);
+    assert.ok(water != null && water > 0 && Number.isFinite(water));
+    const cost = annualEnergyCostUsd(1, "AZ");
+    close(cost as number, 1e6 * 0.079);
+    const co2 = annualCo2Tonnes(1, "AZ");
+    assert.ok(co2 != null && co2 > 0);
+    assert.equal(annualEnergyCostUsd(1, "MX"), null);
+    const miles = distanceMiles(33.4, -112, 33.4, -112);
+    close(miles as number, 0);
+    const far = distanceMiles(0, 0, 0, 1);
+    assert.ok(far != null && far > 50);
+    const ramp = rampSeries(100, 50, 145, 200, 4);
+    assert.equal(ramp[0].inServiceMw, 145);
+    assert.equal(ramp[0].availableMw, 200);
+    assert.ok(ramp[4].inServiceMw > ramp[0].inServiceMw);
+    assert.equal(ramp.every((point) => Number.isFinite(point.inServiceMw)), true);
   });
 });

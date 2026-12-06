@@ -431,8 +431,11 @@ export default function Methodology() {
 
         <Section title="Facility energy">
           <p>
-            The same target can be read as IT nameplate. From a substation,
-            Energy opens that balance on its own page and draws where the
+            The energy screen does not copy the queued MW into the IT load.
+            It starts from a 20, 50, 100, or 300 MW preset, or a custom
+            nameplate, and shows queued MW only as a reference. The substation
+            detail has its own Energy section. Energy opens that balance on
+            its own page and draws where the
             substation power goes: IT equipment, the cooling plant, fans and
             pumps, and UPS and distribution losses. The IT nameplate, cooling
             architecture, and utilization on that page change the drawing.
@@ -455,12 +458,16 @@ export default function Methodology() {
           </p>
           <p className="mt-3">
             <span className="text-neutral-200">Use peak as target load</span>{" "}
-            writes the peak facility MW into the target field and keeps the IT
-            nameplate that produced it, so the queue screen and the energy
-            screen do not chase each other.{" "}
-            <span className="text-neutral-200">Use the target load as IT nameplate</span>{" "}
-            clears that pin. Until a peak is applied, the target load is the
-            IT nameplate.
+            writes the peak request into the queue target and leaves the IT
+            nameplate where it is. Peak MW and annual energy are shown as a
+            low, base, and high estimate. The base case is the assumptions on
+            the page. Each substation uses the nearest NOAA station by
+            great-circle distance to the plotted point; the page names that
+            station, gives the distance, and warns past 50 miles. Grid fit
+            compares the peak request with withdrawal-adjusted generation MW.
+            That figure is not hosting capacity. The interconnection cost is
+            the peak request times 1,000 times the historical median $/kW, and
+            it is not a quote.
           </p>
           <p className="mt-3">
             Hours come from {climateMeta.source} ({climateMeta.years[0]}–

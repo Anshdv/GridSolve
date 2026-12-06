@@ -75,7 +75,7 @@ export default function SubstationList({
               onChange={() => onToggleCompare(s.id)}
               title={
                 disableCheck
-                  ? "Up to 4 substations can be compared at once"
+                  ? "Up to 5 substations can be compared at once"
                   : "Add to comparison"
               }
               className="h-3.5 w-3.5 shrink-0 cursor-pointer accent-blue-500 disabled:cursor-not-allowed disabled:opacity-30"

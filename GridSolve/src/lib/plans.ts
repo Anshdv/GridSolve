@@ -9,6 +9,8 @@ export type PlanCapabilities = {
   canExport: boolean;
 };
 
+export const COMPARE_LIMIT = 5;
+
 export const PLAN_LABEL: Record<PlanId, string> = {
   free: "Sample",
   monthly: "Screening",
@@ -70,7 +72,7 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
   ],
   yearly: [
     "Everything in Screening",
-    "Risk, Combined, and four-site compare",
+    "Risk, Combined, and five-site compare",
     "Printable site reports and CSV of the current filter",
     "Your study cost and in-service date, kept in this browser",
     "Named contact; extra seats by request",

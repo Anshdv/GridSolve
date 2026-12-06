@@ -1,23 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import SiteNav from "@/components/SiteNav";
 import { stationForSubstation, loadClimate, type ClimateStation } from "@/lib/climate";
 import { loadSubstations } from "@/lib/data-load";
 import type { Substation } from "@/lib/data-meta";
+import { makeScoreOf } from "@/lib/scores";
+import { scoreInputs, scoreSubstation as scoreSite } from "@/lib/siteScore";
 import {
   ARCHITECTURES,
-  ENERGY_MODEL,
+  ENERGY_PAGE_IT_DEFAULT,
+  IT_PRESETS,
   DEFAULT_ENERGY,
   energyFromSearch,
+  evaluateBand,
   explorerSitePath,
-  evaluateFlowsDraft,
-  formatMw,
+  formatSig,
+  resolveAssumptions,
+  resolveItMw,
   writeEnergySearch,
   type EnergyDraft,
-  type EnergyFlows,
 } from "@/lib/energy";
+import EnergyReport from "./EnergyReport";
 import EnergySupplement from "./EnergySupplement";
 import FacilitySchematic from "./FacilitySchematic";
 import {
@@ -37,7 +42,7 @@ export default function EnergyModel() {
   const [scenario, setScenario] = useState<ScenarioDraft>(EMPTY_SCENARIO);
   const [energy, setEnergy] = useState<EnergyDraft>(DEFAULT_ENERGY);
   const [view, setView] = useState<"annual" | "peak">("annual");
-  const [itBuffer, setItBuffer] = useState<string | null>(null);
+  const [customIt, setCustomIt] = useState("");
   const [substations, setSubstations] = useState<Substation[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [station, setStation] = useState<ClimateStation | null>(null);
@@ -47,7 +52,11 @@ export default function EnergyModel() {
     const params = new URLSearchParams(window.location.search);
     setSiteId(params.get("site"));
     setScenario(scenarioFromSearch(params));
-    setEnergy(energyFromSearch(params));
+    const draft = energyFromSearch(params);
+    if (!params.has("it")) draft.itMw = ENERGY_PAGE_IT_DEFAULT;
+    setEnergy(draft);
+    const preset = IT_PRESETS.some((mw) => String(mw) === draft.itMw.trim());
+    setCustomIt(preset ? "" : draft.itMw);
     setView(params.get("flow") === "peak" ? "peak" : "annual");
     setReady(true);
   }, []);
@@ -92,19 +101,38 @@ export default function EnergyModel() {
   }, [siteId]);
 
   const site = substations?.find((row) => row.id === siteId) ?? null;
-  const itField =
-    itBuffer ??
-    (energy.itMw.trim() !== "" ? energy.itMw : scenario.targetMw);
+  const itParsed = resolveItMw(energy);
+  const assumptions =
+    climateStatus === "ready" ? resolveAssumptions(energy.architecture, energy.assumptions) : null;
+  const utilization = Number(energy.utilization);
   const evaluation =
-    climateStatus === "ready" ? evaluateFlowsDraft(scenario, energy, station) : null;
-  const flows: EnergyFlows | null =
-    evaluation && typeof evaluation !== "string" ? evaluation : null;
-  const message = typeof evaluation === "string" ? evaluation : null;
+    climateStatus !== "ready" || assumptions == null
+      ? null
+      : typeof assumptions === "string"
+        ? assumptions
+        : itParsed === "empty"
+          ? null
+          : itParsed === "invalid"
+            ? null
+            : evaluateBand(itParsed, energy.architecture, utilization, station, assumptions);
+  const band = evaluation && typeof evaluation !== "string" ? evaluation : null;
+  const flows = band?.base ?? null;
+  const message = typeof evaluation === "string" ? evaluation : itParsed === "invalid" ? "Enter an IT load above 0." : null;
+  const scores = useMemo(() => {
+    if (!substations || !site) return { site: "—", power: "—", risk: "—", combined: "—" };
+    const inputs = scoreInputs(substations);
+    const siteScore = scoreSite(site, inputs);
+    const axes = makeScoreOf(inputs)(site);
+    return {
+      site: formatSig(siteScore?.score),
+      power: formatSig(axes.powerScore),
+      risk: formatSig(axes.riskScore),
+      combined: formatSig(axes.combined),
+    };
+  }, [substations, site]);
   const backHref = siteId
     ? explorerSitePath(siteId, scenario, energy)
     : "/explorer";
-  const pinned = energy.itMw.trim() !== "";
-
   return (
     <main className="energy-page min-h-dvh bg-[#0a0a0b] text-neutral-200">
       <SiteNav variant="explorer" />
@@ -131,49 +159,95 @@ export default function EnergyModel() {
           </div>
         ) : (
           <>
-            <div className="mt-4 grid items-center gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10">
-              <div>
+            <div className="no-print mt-4">
               <h1 className="text-xl font-semibold tracking-tight text-white md:text-2xl">
                 {site.name}
               </h1>
               <p className="mt-1 text-sm text-neutral-300">
                 {site.county} County, {site.state} · {site.region}
               </p>
-              <form
-                className="mt-5 space-y-4"
-                onSubmit={(event) => event.preventDefault()}
-              >
+              <p className="mt-3 text-[11px] text-neutral-400">
+                Queued generation {site.hasActiveQueue ? `${formatSig(site.queuedMw)} MW` : "—"}.
+                Reference only. It is not the IT load.
+              </p>
+              <div className="mt-3 flex flex-wrap items-end gap-2" role="group" aria-label="IT nameplate">
+                {IT_PRESETS.map((mw) => {
+                  const selected = energy.itMw.trim() === String(mw);
+                  return (
+                    <button
+                      key={mw}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setCustomIt("");
+                        setEnergy({ ...energy, itMw: String(mw) });
+                      }}
+                      className={`rounded border px-2.5 py-1 font-tele text-[12px] tabular-nums ${
+                        selected
+                          ? "border-blue-500/60 text-white"
+                          : "border-white/10 text-neutral-400 hover:border-white/25 hover:text-neutral-100"
+                      }`}
+                    >
+                      {mw} MW
+                    </button>
+                  );
+                })}
                 <label className="block">
-                  <span className="font-tele text-[10px] uppercase tracking-[0.12em] text-neutral-400">
-                    IT nameplate, MW
-                  </span>
+                  <span className="sr-only">Custom IT nameplate, MW</span>
                   <input
                     inputMode="decimal"
-                    value={itField}
-                    placeholder={scenario.targetMw.trim() || "0"}
-                    onFocus={() =>
-                      setItBuffer(
-                        energy.itMw.trim() !== "" ? energy.itMw : scenario.targetMw
-                      )
-                    }
-                    onBlur={(event) => {
-                      const next = event.currentTarget.value;
-                      if (next.trim() === scenario.targetMw.trim()) {
-                        setEnergy({ ...energy, itMw: "" });
-                      }
-                      setItBuffer(null);
-                    }}
+                    value={customIt}
+                    placeholder="Custom MW"
                     onChange={(event) => {
-                      setItBuffer(event.target.value);
-                      setEnergy({ ...energy, itMw: event.target.value });
+                      const next = event.target.value;
+                      setCustomIt(next);
+                      setEnergy({ ...energy, itMw: next });
                     }}
-                    className={inputClass}
+                    className={`${inputClass} w-28`}
                   />
                 </label>
-                <EnergyAssumptions energy={energy} onEnergyChange={setEnergy} />
+              </div>
+            </div>
+
+            {band && flows && assumptions && typeof assumptions !== "string" && (
+              <EnergyReport
+                site={site}
+                station={station}
+                flows={flows}
+                band={band}
+                assumptions={assumptions}
+                energy={energy}
+                onEnergyChange={setEnergy}
+                scores={scores}
+              />
+            )}
+            {message && <p className="no-print mt-4 text-sm text-amber-200">{message}</p>}
+            {!flows && !message && climateStatus === "ready" && (
+              <p className="no-print mt-4 text-sm text-neutral-300">
+                Choose 20, 50, 100, or 300 MW, or type a custom IT nameplate.
+              </p>
+            )}
+
+            <div className="no-print mt-6 grid items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10">
+              <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
+                <EnergyAssumptions
+                  energy={energy}
+                  onEnergyChange={(next) => {
+                    if (next.architecture === energy.architecture) {
+                      setEnergy(next);
+                      return;
+                    }
+                    const kept = { ...(next.assumptions ?? {}) };
+                    delete kept.freeCoolingApproachF;
+                    delete kept.freeCoolingSetpointF;
+                    delete kept.evaporatorF;
+                    delete kept.condenserApproachF;
+                    setEnergy({ ...next, assumptions: kept });
+                  }}
+                />
                 <p className="text-[11px] leading-relaxed text-neutral-300">
-                  {ARCHITECTURES[energy.architecture].detail} Utilization scales the
-                  year’s energy. It does not change the peak.
+                  {ARCHITECTURES[energy.architecture].detail} Utilization scales the year’s energy.
+                  It does not change the peak.
                 </p>
                 <div className="flex flex-wrap gap-1" role="group" aria-label="What the diagram shows">
                   {(
@@ -200,76 +274,40 @@ export default function EnergyModel() {
                     );
                   })}
                 </div>
-                <p className="text-[11px] leading-relaxed text-neutral-300">
-                  Queue target{" "}
-                  {scenario.targetMw.trim()
-                    ? `${scenario.targetMw.trim()} MW`
-                    : "is not set"}
-                  .
-                </p>
-                {pinned && (
-                  <button
-                    type="button"
-                    onClick={() => setEnergy({ ...energy, itMw: "" })}
-                    className="block text-left text-[11px] text-neutral-300 underline decoration-white/20 underline-offset-2 hover:text-white"
-                  >
-                    Use the target load as IT nameplate
-                  </button>
-                )}
                 <button
                   type="button"
                   disabled={!flows}
                   onClick={() => {
                     if (!flows) return;
-                    const typed = energy.itMw.trim() || scenario.targetMw.trim();
-                    const pin =
-                      Number(typed) === flows.itMw ? typed : formatMw(flows.itMw);
-                    setEnergy({ ...energy, itMw: pin });
-                    setScenario({
-                      ...scenario,
-                      targetMw: formatMw(flows.peakFacilityMw),
-                    });
+                    setScenario({ ...scenario, targetMw: formatSig(flows.peakFacilityMw) });
                   }}
                   className="rounded border border-white/10 px-2.5 py-1 text-[11px] text-neutral-200 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Use peak as target load
                 </button>
               </form>
-              </div>
-
-              <div className="min-w-0">
+              <div className="min-w-0 overflow-x-auto">
                 {climateStatus === "loading" && (
                   <p className="text-sm text-neutral-300">Loading climate for this site.</p>
                 )}
                 {climateStatus === "error" && (
                   <p className="text-sm text-amber-200">Climate data did not load.</p>
                 )}
-                {climateStatus === "ready" && !flows && !message && (
-                  <p className="max-w-md text-sm leading-relaxed text-neutral-300">
-                    Enter an IT nameplate. The drawing shows the substation feed,
-                    the server hall, and the cooling plant, with the power and
-                    the heat on each one.
-                  </p>
-                )}
-                {message && <p className="text-sm text-amber-200">{message}</p>}
                 {flows && (
                   <FacilitySchematic key={`${view}-${flows.architecture}`} flows={flows} view={view} />
                 )}
               </div>
             </div>
 
-            {station && flows && <EnergySupplement flows={flows} station={station} />}
-
-            {station && flows && (
-              <p className="mt-6 max-w-2xl text-[11px] leading-relaxed text-neutral-400">
-                {station.name}, {station.yearStart}–{station.yearEnd}. The cooling
-                plant removes heat from the IT load plus a small room overhead.
-                {station.shortRecord ? " This station’s sample is short." : ""}
-                {site.approxLocation
-                  ? " Coordinates are approximate, so the station is tied to the plotted point."
-                  : ""}{" "}
-                {ENERGY_MODEL.boundary}
-              </p>
+            {station && flows && assumptions && typeof assumptions !== "string" && (
+              <div className="no-print">
+                <EnergySupplement
+                  flows={flows}
+                  station={station}
+                  queuedMw={site.hasActiveQueue ? site.queuedMw : null}
+                  assumptions={assumptions}
+                />
+              </div>
             )}
           </>
         )}

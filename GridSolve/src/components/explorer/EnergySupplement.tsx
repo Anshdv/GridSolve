@@ -5,9 +5,11 @@ import {
   ARCHITECTURE_LIST,
   HOURS_PER_YEAR,
   ROOM_OVERHEAD,
+  assumptionsForArchitecture,
   evaluateFlows,
-  formatMw,
+  formatSig,
   loadProfile,
+  type AssumptionValues,
   type EnergyFlows,
   type LoadBin,
 } from "@/lib/energy";
@@ -18,30 +20,30 @@ const MUTED = "#b7bcc8";
 const POWER = "#3d7bff";
 const HEAT = "#f0a63a";
 
-function formatGwh(n: number): string {
-  const rounded = n >= 100 ? Math.round(n) : Math.round(n * 10) / 10;
-  return Number.isInteger(rounded) ? rounded.toLocaleString() : rounded.toFixed(1);
-}
-
 function LoadProfile({
   bins,
   itMw,
   peakDb,
+  queuedMw,
+  outdoor,
 }: {
   bins: LoadBin[];
   itMw: number;
   peakDb: number;
+  queuedMw: number | null;
+  outdoor: string;
 }) {
   if (bins.length === 0) return null;
   const width = 720;
-  const height = 210;
-  const padL = 44;
-  const padR = 12;
-  const padT = 16;
-  const padB = 28;
+  const height = 248;
+  const padL = 72;
+  const padR = 16;
+  const padT = 22;
+  const padB = 44;
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
-  const maxMw = Math.max(...bins.map((bin) => bin.facilityMw), itMw, 1);
+  const queued = queuedMw != null && Number.isFinite(queuedMw) && queuedMw > 0 ? queuedMw : null;
+  const maxMw = Math.max(...bins.map((bin) => bin.facilityMw), itMw, queued ?? 0, 1);
   const barW = plotW / bins.length;
   const yOf = (mw: number) => padT + plotH - (mw / maxMw) * plotH;
   const itY = yOf(itMw);
@@ -54,13 +56,42 @@ function LoadProfile({
 
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" role="img" aria-label="Facility power across outdoor temperature bins">
+      <text
+        x={16}
+        y={padT + plotH / 2}
+        fill={MUTED}
+        fontFamily={MONO}
+        fontSize="11"
+        textAnchor="middle"
+        transform={`rotate(-90 16 ${padT + plotH / 2})`}
+      >
+        Facility power (MW)
+      </text>
+      <text x={padL + plotW / 2} y={height - 6} fill={MUTED} fontFamily={MONO} fontSize="11" textAnchor="middle">
+        {outdoor === "wet-bulb" ? "Wet-bulb temperature (°F)" : "Dry-bulb temperature (°F)"}
+      </text>
       <line x1={padL} y1={itY} x2={width - padR} y2={itY} stroke={MUTED} strokeDasharray="3 4" />
       <text x={padL - 6} y={itY + 4} fill={MUTED} fontFamily={MONO} fontSize="11" textAnchor="end">
         IT
       </text>
+      {queued != null && (
+        <>
+          <line
+            x1={padL}
+            y1={yOf(queued)}
+            x2={width - padR}
+            y2={yOf(queued)}
+            stroke="#9aa3b5"
+            strokeDasharray="2 3"
+          />
+          <text x={width - padR} y={yOf(queued) - 4} fill="#9aa3b5" fontFamily={MONO} fontSize="11" textAnchor="end">
+            Queued {formatSig(queued)} MW
+          </text>
+        </>
+      )}
       {showMax && (
         <text x={padL - 6} y={padT + 8} fill={MUTED} fontFamily={MONO} fontSize="11" textAnchor="end">
-          {formatMw(maxMw)}
+          {formatSig(maxMw)}
         </text>
       )}
       {bins.map((bin, index) => {
@@ -82,10 +113,22 @@ function LoadProfile({
               stroke={peak ? INK : "none"}
               strokeWidth={peak ? 1 : 0}
             />
+            {peak && (
+              <text
+                x={x + barW / 2}
+                y={Math.max(y - 6, 12)}
+                fill={INK}
+                fontFamily={MONO}
+                fontSize="11"
+                textAnchor="middle"
+              >
+                {formatSig(bin.facilityMw)} MW
+              </text>
+            )}
             {(index === 0 || index === bins.length - 1 || peak || compressorStart) && (
               <text
                 x={x + barW / 2}
-                y={height - 8}
+                y={height - 22}
                 fill={compressorStart ? HEAT : peak ? INK : MUTED}
                 fontFamily={MONO}
                 fontSize="11"
@@ -104,18 +147,28 @@ function LoadProfile({
 export default function EnergySupplement({
   flows,
   station,
+  queuedMw,
+  assumptions,
 }: {
   flows: EnergyFlows;
   station: ClimateStation;
+  queuedMw: number | null;
+  assumptions: AssumptionValues;
 }) {
-  const profile = loadProfile(flows.itMw, flows.architecture, station);
+  const profile = loadProfile(flows.itMw, flows.architecture, station, assumptions);
   const spec = ARCHITECTURE_LIST.find((item) => item.id === flows.architecture);
   const threshold = spec ? spec.freeCoolingSetpointF - spec.freeCoolingApproachF : null;
-  const adder = flows.peak.total - flows.peak.it;
+  const adder = Number(flows.peak.total.toPrecision(3)) - Number(flows.peak.it.toPrecision(3));
   const compressorHours = Math.max(0, HOURS_PER_YEAR - flows.freeCoolingHours);
   const heatPeak = flows.peak.it * (1 + ROOM_OVERHEAD);
   const compared = ARCHITECTURE_LIST.map((architecture) => {
-    const result = evaluateFlows(flows.itMw, architecture.id, flows.utilization, station);
+    const result = evaluateFlows(
+      flows.itMw,
+      architecture.id,
+      flows.utilization,
+      station,
+      assumptionsForArchitecture(flows.architecture, architecture.id, assumptions)
+    );
     if (result == null || typeof result === "string") return null;
     return { architecture, result };
   }).filter((row) => row != null);
@@ -132,7 +185,13 @@ export default function EnergySupplement({
             {threshold != null ? ` The compressor starts above ${threshold}°F.` : ""}
           </p>
           <div className="mt-3">
-            <LoadProfile bins={profile} itMw={flows.itMw} peakDb={flows.warmestBinF} />
+            <LoadProfile
+              bins={profile}
+              itMw={flows.itMw}
+              peakDb={flows.warmestBinF}
+              queuedMw={queuedMw}
+              outdoor={spec?.outdoor ?? "dry-bulb"}
+            />
           </div>
         </div>
 
@@ -169,16 +228,16 @@ export default function EnergySupplement({
                         {selected ? <span className="sr-only">, selected</span> : null}
                       </th>
                       <td className="py-1.5 pr-3 font-tele text-[13px] tabular-nums">
-                        {formatMw(row.result.peakFacilityMw)} MW
+                        {formatSig(row.result.peakFacilityMw)} MW
                       </td>
                       <td className="py-1.5 pr-3 font-tele text-[13px] tabular-nums">
-                        {row.result.peakPue.toFixed(2)}
+                        {formatSig(row.result.peakPue)}
                       </td>
                       <td className="py-1.5 pr-3 font-tele text-[13px] tabular-nums">
-                        {row.result.annualPue.toFixed(2)}
+                        {formatSig(row.result.annualPue)}
                       </td>
                       <td className="py-1.5 font-tele text-[13px] tabular-nums">
-                        {Math.round(row.result.freeCoolingHours).toLocaleString()} h
+                        {formatSig(row.result.freeCoolingHours)} h
                       </td>
                     </tr>
                   );
@@ -192,22 +251,22 @@ export default function EnergySupplement({
       <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/10 pt-4 sm:grid-cols-4">
         <Metric
           label="Interconnection adder"
-          value={`${formatMw(adder)} MW`}
+          value={`${formatSig(adder)} MW`}
           detail="Peak facility minus the IT nameplate."
         />
         <Metric
           label="Compressor hours"
-          value={`${Math.round(compressorHours).toLocaleString()} h`}
+          value={`${formatSig(compressorHours)} h`}
           detail={`${Math.round((compressorHours / HOURS_PER_YEAR) * 100)}% of the year.`}
         />
         <Metric
           label="Annual IT energy"
-          value={`${formatGwh(flows.annual.it)} GWh`}
-          detail={`Facility total ${formatGwh(flows.annual.total)} GWh.`}
+          value={`${formatSig(flows.annual.it)} GWh`}
+          detail={`Facility total ${formatSig(flows.annual.total)} GWh.`}
         />
         <Metric
           label="Heat at the peak"
-          value={`${formatMw(heatPeak)} MW`}
+          value={`${formatSig(heatPeak)} MW`}
           detail="Thermal. IT plus the room overhead."
         />
       </dl>
