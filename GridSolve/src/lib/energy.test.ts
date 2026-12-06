@@ -15,6 +15,8 @@ import {
   chillerCop,
   evaluateEnergy,
   evaluateEnergyDraft,
+  evaluateFlows,
+  powerSplit,
   type EnergyResult,
 } from "./energy";
 import { EMPTY_SCENARIO } from "./scenario";
@@ -218,5 +220,25 @@ describe("catalog csv", () => {
     assert.equal(at("climate_station"), "station-1");
     assert.equal(at("free_cooling_hours"), String(Math.round(energy.freeCoolingHours)));
     assert.equal(at("scenario_target_mw"), "10");
+  });
+
+  it("splits substation power into IT, cooling, transport, and loss", () => {
+    const hot = powerSplit(10, 100, "air");
+    close(hot.it + hot.cooling + hot.transport + hot.loss, hot.total);
+    close(hot.loss, 10 * ELECTRICAL_LOSS);
+    assert.ok(hot.cooling > 0);
+
+    const free = station("free", [{ dbF: 32.5, wbF: 28, hours: 8760 }]);
+    const flows = evaluateFlows(10, "air", 1, free);
+    if (flows == null || typeof flows === "string") {
+      throw new Error(typeof flows === "string" ? flows : "expected flows");
+    }
+    close(flows.annual.cooling, 0);
+    close(flows.annual.it, 87.6);
+    close(flows.annual.loss, 87.6 * ELECTRICAL_LOSS);
+    close(flows.annual.transport, 87.6 * TRANSPORT_FREE);
+    close(flows.annual.total, flows.annualGwh);
+    close(flows.peak.total, flows.peakFacilityMw);
+    close(flows.peak.it + flows.peak.cooling + flows.peak.transport + flows.peak.loss, flows.peak.total);
   });
 });

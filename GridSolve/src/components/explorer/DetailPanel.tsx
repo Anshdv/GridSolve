@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 // The substation detail panel — a GridSolve Site Score section up top, then the
 // original four sections, each a plain-English fact plus the number(s)
 // behind it. Every value handles its null case explicitly (no active queue /
@@ -24,7 +25,7 @@ import { useExplorerScore } from "./ExplorerScoreContext";
 import { AxisBadges } from "./AxisBadges";
 import QuadrantChart from "./QuadrantChart";
 import { PrintFooter, PrintHeader } from "./PrintChrome";
-import FacilityEnergy, { type ClimateStatus } from "./FacilityEnergy";
+import { type ClimateStatus } from "./FacilityEnergy";
 import LoadScenarioFields from "./LoadScenarioFields";
 import StudyFile from "./StudyFile";
 import { matchStudy, type CustomerStudy } from "@/lib/customerStudy";
@@ -37,6 +38,7 @@ import {
 } from "@/lib/energization";
 import type { ClimateStation } from "@/lib/climate";
 import {
+  energyPagePath,
   evaluateEnergyDraft,
   formatMw,
   type EnergyDraft,
@@ -66,7 +68,6 @@ export default function DetailPanel({
   scenario,
   onScenarioChange,
   energy,
-  onEnergyChange,
   station,
   climateStatus,
   costBand,
@@ -104,6 +105,9 @@ export default function DetailPanel({
   const hazards = hazardReadings(s);
   const scenarioEval = evaluateScenario(scenario, s, costBand);
   const scenarioResult = typeof scenarioEval === "string" ? null : scenarioEval;
+  const energyEval =
+    climateStatus === "ready" ? evaluateEnergyDraft(scenario, energy, station) : null;
+  const energyResult = energyEval && typeof energyEval !== "string" ? energyEval : null;
   const study = canAddStudy ? matchStudy(studies, s) : null;
   const clock = processClockFor(s.region);
   return (
@@ -136,6 +140,12 @@ export default function DetailPanel({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href={energyPagePath(s.id, scenario, energy)}
+            className="rounded border border-white/10 px-2.5 py-1 text-[11px] text-neutral-300 transition-colors hover:border-white/25 hover:text-white"
+          >
+            Energy
+          </Link>
           {canExport ? (
           <button
             onClick={onExport}
@@ -175,11 +185,8 @@ export default function DetailPanel({
         </span>
       </div>
 
-      {/* ── POWER AXIS ──────────────────────────────────────────────────
-          Interconnection suitability. The existing four-component breakdown —
-          a separate axis from RISK below, by design; the two are never merged
-          into one verdict. */}
-      <Section title="Power — interconnection suitability">
+      <Section title="Site score">
+      <Block title="Interconnection suitability" first>
         {result != null ? (
           <>
             <div className="flex items-baseline gap-3">
@@ -248,7 +255,7 @@ export default function DetailPanel({
             nothing currently in the queue to rank.
           </p>
         )}
-      </Section>
+      </Block>
 
       {/* ── RISK AXIS ───────────────────────────────────────────────────
           Natural-hazard exposure (FEMA National Risk Index), a SEPARATE axis
@@ -257,7 +264,7 @@ export default function DetailPanel({
           dataset carries no hazard fields. */}
       {canSeeRisk ? (
       <>
-      <Section title="Risk — natural-hazard exposure">
+      <Block title="Natural-hazard exposure">
         {two.riskScore != null && hazards.length > 0 ? (
           <>
             <div className="flex items-baseline gap-3">
@@ -298,12 +305,12 @@ export default function DetailPanel({
             risk score can&apos;t be computed.
           </p>
         )}
-      </Section>
+      </Block>
 
       {/* ── COMBINED ────────────────────────────────────────────────────
           The headline visual: where this site sits on Power × Risk. Top-right
           is strong on both. Shows the tradeoff rather than a single verdict. */}
-      <Section title="Combined — power × risk">
+      <Block title="Power × risk">
         {two.combined != null ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="shrink-0">
@@ -329,10 +336,10 @@ export default function DetailPanel({
             {two.powerScore == null ? "no power score" : "no risk data"}).
           </p>
         )}
-      </Section>
+      </Block>
       </>
       ) : (
-        <Section title="Risk & Combined — diligence">
+        <Block title="Risk and combined">
           <p className="text-[11px] leading-relaxed text-neutral-500">
             Hazard safety, Combined score, and the Power × Risk quadrant ship
             with the Diligence license.{" "}
@@ -344,12 +351,10 @@ export default function DetailPanel({
             </a>
             .
           </p>
-        </Section>
+        </Block>
       )}
 
-      {/* Model reliability — the survival model's predictive quality varies by
-          region; this is the honesty caveat on the score above. */}
-      <Section title="Model reliability">
+      <Block title="Model reliability">
         <div className="flex items-center gap-2">
           <span
             className="rounded px-2 py-0.5 font-tele text-[10px] font-semibold uppercase tracking-wider"
@@ -367,10 +372,11 @@ export default function DetailPanel({
           {tier.blurb} Withdrawal rates themselves are empirical (observed
           history), not model output.
         </p>
+      </Block>
       </Section>
 
-      {/* Queue reality */}
-      <Section title="Queue reality">
+      <Section title="Queue">
+      <Block title="Queue reality" first>
         {s.hasActiveQueue ? (
           <>
             <p className="text-[11px] leading-relaxed text-neutral-500">
@@ -400,37 +406,33 @@ export default function DetailPanel({
             No projects are currently queued here — nothing to show.
           </p>
         )}
-      </Section>
+      </Block>
 
-      <Section title="Your load against this queue">
-        <p className="text-[11px] leading-relaxed text-neutral-500">
-          Compares a load you type with the adjusted generation queue. On-site
-          MW only reduces the grid MW in the arithmetic.
-        </p>
-        <div className="mt-2">
-          <LoadScenarioFields draft={scenario} onChange={onScenarioChange} />
-        </div>
-        <ScenarioReadout
-          evaluation={scenarioEval}
-          hasActiveQueue={s.hasActiveQueue}
-        />
-        <OnsitePlants onsiteMw={scenarioResult?.onsiteMw ?? 0} />
-        <FacilityEnergy
-          scenario={scenario}
-          onScenarioChange={onScenarioChange}
-          energy={energy}
-          onEnergyChange={onEnergyChange}
-          station={station}
-          climateStatus={climateStatus}
-          approximate={s.approxLocation}
-        />
-      </Section>
+      <Block title="Track record">
+        {s.histProjects > 0 ? (
+          <p className="text-[11px] leading-relaxed text-neutral-500">
+            <span className="text-neutral-300">
+              {s.histProjects} {s.histProjects === 1 ? "project" : "projects"}
+            </span>{" "}
+            attempted here historically
+            {s.histWithdrawRate != null && (
+              <>
+                , <span className="text-neutral-300">{pct(s.histWithdrawRate)}</span>{" "}
+                withdrew
+              </>
+            )}
+            .
+          </p>
+        ) : (
+          <p className="text-[11px] text-neutral-500">No historical projects on record.</p>
+        )}
+      </Block>
 
-      <Section title="Completed generators, request to operation">
+      <Block title="Request to operation">
         <QueueTiming region={s.region} />
-      </Section>
+      </Block>
 
-      <Section title="Generation cluster clock">
+      <Block title="Cluster clock">
         <p className="text-[11px] leading-relaxed text-neutral-400">
           {clock
             ? clock.summary
@@ -452,10 +454,37 @@ export default function DetailPanel({
             </>
           ) : null}
         </p>
+      </Block>
       </Section>
 
+      <Section title="Your project">
+      <Block title="Load against this queue" first>
+        <p className="text-[11px] leading-relaxed text-neutral-500">
+          Compares a load you type with the adjusted generation queue. On-site
+          MW only reduces the grid MW in the arithmetic.
+        </p>
+        <div className="mt-2">
+          <LoadScenarioFields draft={scenario} onChange={onScenarioChange} />
+        </div>
+        <ScenarioReadout
+          evaluation={scenarioEval}
+          hasActiveQueue={s.hasActiveQueue}
+        />
+        <OnsitePlants onsiteMw={scenarioResult?.onsiteMw ?? 0} />
+        <p className="mt-3 text-[11px] leading-relaxed text-neutral-400">
+          <Link
+            href={energyPagePath(s.id, scenario, energy)}
+            className="text-neutral-200 underline decoration-white/20 underline-offset-2 hover:text-white"
+          >
+            Open the energy model
+          </Link>
+          {energyResult
+            ? ` · annual PUE ${energyResult.annualPue.toFixed(2)} · peak ${formatMw(energyResult.peakFacilityMw)} MW`
+            : ". A diagram of where power from this substation goes."}
+        </p>
+      </Block>
       {canAddStudy && onStudyText && onStudyClear && (
-        <Section title="Your study">
+        <Block title="Your study">
           <StudyFile
             count={studies.length}
             error={studyError}
@@ -465,11 +494,12 @@ export default function DetailPanel({
           {studies.length > 0 && (
             <StudyReadout study={study} netMw={scenarioResult?.netMw ?? null} />
           )}
-        </Section>
+        </Block>
       )}
+      </Section>
 
-      {/* Cost to connect */}
-      <Section title="Cost to connect">
+      <Section title="Connection">
+      <Block title="Cost to connect" first>
         <p className="text-[11px] leading-relaxed text-neutral-500">
           Historical median of network upgrades. It is not a quote for this
           load.
@@ -504,31 +534,8 @@ export default function DetailPanel({
             .
           </p>
         )}
-      </Section>
-
-      {/* Track record */}
-      <Section title="Track record">
-        {s.histProjects > 0 ? (
-          <p className="text-[11px] leading-relaxed text-neutral-500">
-            <span className="text-neutral-300">
-              {s.histProjects} {s.histProjects === 1 ? "project" : "projects"}
-            </span>{" "}
-            attempted here historically
-            {s.histWithdrawRate != null && (
-              <>
-                , <span className="text-neutral-300">{pct(s.histWithdrawRate)}</span>{" "}
-                withdrew
-              </>
-            )}
-            .
-          </p>
-        ) : (
-          <p className="text-[11px] text-neutral-500">No historical projects on record.</p>
-        )}
-      </Section>
-
-      {/* Location */}
-      <Section title="Location">
+      </Block>
+      <Block title="Location">
         <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
           <Field label="County" value={s.county} />
           <Field label="State" value={s.state} />
@@ -545,6 +552,7 @@ export default function DetailPanel({
             value={s.hasExactCoords ? s.coordPrecision ?? "verified" : "approximate"}
           />
         </div>
+      </Block>
       </Section>
         </>
       )}
@@ -910,6 +918,23 @@ function printOnsite(onsiteMw: number): string {
     return `${plant.label} ${formatCostPerKw(plant.usdPerKw)}${dollars}`;
   }).join("; ");
   return `EIA ${EIA_PLANT_COST.year} installed-plant averages: ${rates}. National construction cost, not a site design.`;
+}
+
+function Block({
+  title,
+  first = false,
+  children,
+}: {
+  title: string;
+  first?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={first ? "" : "mt-5 border-t border-white/5 pt-4"}>
+      <h4 className="text-[11px] font-medium text-neutral-300">{title}</h4>
+      <div className="mt-2">{children}</div>
+    </div>
+  );
 }
 
 function Section({

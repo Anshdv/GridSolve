@@ -431,9 +431,13 @@ export default function Methodology() {
 
         <Section title="Facility energy">
           <p>
-            The same target can be read as IT nameplate. GridSolve then
-            estimates the facility around it: annual PUE, annual energy, peak
-            PUE, and peak facility MW. Annual PUE is annual facility energy
+            The same target can be read as IT nameplate. From a substation,
+            Energy opens that balance on its own page and draws where the
+            substation power goes: IT equipment, the cooling plant, fans and
+            pumps, and UPS and distribution losses. The IT nameplate, cooling
+            architecture, and utilization on that page change the drawing.
+            The page also reports annual PUE, annual energy, peak PUE, and
+            peak facility MW. Annual PUE is annual facility energy
             divided by annual IT energy. Annual IT energy is the nameplate
             times utilization times {HOURS_PER_YEAR.toLocaleString()} hours.
             The default utilization is {UTILIZATION_DEFAULT}. Peak facility MW

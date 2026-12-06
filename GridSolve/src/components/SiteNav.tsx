@@ -121,7 +121,10 @@ export default function SiteNav({
           </div>
           <div className="mt-8 flex flex-col">
             {LINKS.map((link) => {
-              const active = pathname === link.href;
+              const active =
+                link.href === "/explorer"
+                  ? pathname.startsWith("/explorer")
+                  : pathname === link.href;
               return (
                 <Link
                   key={link.href}

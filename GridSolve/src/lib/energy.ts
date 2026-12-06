@@ -5,7 +5,7 @@
 // design day and not a metered PUE.
 
 import type { ClimateBin, ClimateStation } from "./climate";
-import { MW_MAX, type ScenarioDraft } from "./scenario";
+import { MW_MAX, writeScenarioSearch, type ScenarioDraft } from "./scenario";
 
 export const HOURS_PER_YEAR = 8760;
 
@@ -154,6 +154,37 @@ export function energyFromSearch(params: URLSearchParams): EnergyDraft {
   };
 }
 
+function draftsPath(
+  path: string,
+  siteId: string,
+  scenario: ScenarioDraft,
+  energy: EnergyDraft
+): string {
+  const url = new URL(path, "http://local");
+  url.searchParams.set("site", siteId);
+  writeScenarioSearch(url, scenario);
+  writeEnergySearch(url, energy);
+  return `${url.pathname}${url.search}`;
+}
+
+/** Explorer, reopened on this substation with the current load and energy drafts. */
+export function explorerSitePath(
+  siteId: string,
+  scenario: ScenarioDraft,
+  energy: EnergyDraft
+): string {
+  return draftsPath("/explorer", siteId, scenario, energy);
+}
+
+/** Facility energy page for one substation. */
+export function energyPagePath(
+  siteId: string,
+  scenario: ScenarioDraft,
+  energy: EnergyDraft
+): string {
+  return draftsPath("/explorer/energy", siteId, scenario, energy);
+}
+
 export function writeEnergySearch(url: URL, draft: EnergyDraft) {
   if (draft.architecture !== DEFAULT_ENERGY.architecture) {
     url.searchParams.set("arch", draft.architecture);
@@ -204,17 +235,65 @@ export function binOutdoorF(bin: ClimateBin, architecture: CoolingArchitecture):
   return ARCHITECTURES[architecture].outdoor === "wet-bulb" ? bin.wbF : bin.dbF;
 }
 
+/** Power drawn from the substation, split by what it serves. Same unit as `it`. */
+export type FlowShares = {
+  it: number;
+  cooling: number;
+  transport: number;
+  loss: number;
+  total: number;
+};
+
+export type EnergyFlows = EnergyResult & {
+  /** Average-year energy by use, GWh. Utilization scales every share. */
+  annual: FlowShares;
+  /** Nameplate power by use on the peak bin, MW. Utilization does not enter. */
+  peak: FlowShares;
+  peakCop: number | null;
+  peakFreeCooling: boolean;
+};
+
+export function powerSplit(
+  itMw: number,
+  outdoorF: number,
+  architecture: CoolingArchitecture
+): FlowShares & { cop: number | null; freeCooling: boolean } {
+  const cop = chillerCop(outdoorF, architecture);
+  const freeCooling = cop == null;
+  const it = itMw;
+  const cooling = freeCooling ? 0 : (itMw * (1 + ROOM_OVERHEAD)) / cop;
+  const transport = itMw * (freeCooling ? TRANSPORT_FREE : TRANSPORT_MECHANICAL);
+  const loss = itMw * ELECTRICAL_LOSS;
+  return {
+    it,
+    cooling,
+    transport,
+    loss,
+    total: it + cooling + transport + loss,
+    cop,
+    freeCooling,
+  };
+}
+
 export function facilityPowerMw(
   itMw: number,
   outdoorF: number,
   architecture: CoolingArchitecture
 ): { mw: number; cop: number | null; freeCooling: boolean } {
-  const cop = chillerCop(outdoorF, architecture);
-  const freeCooling = cop == null;
-  const chiller = freeCooling ? 0 : (itMw * (1 + ROOM_OVERHEAD)) / cop;
-  const transport = itMw * (freeCooling ? TRANSPORT_FREE : TRANSPORT_MECHANICAL);
-  const loss = itMw * ELECTRICAL_LOSS;
-  return { mw: itMw + chiller + transport + loss, cop, freeCooling };
+  const split = powerSplit(itMw, outdoorF, architecture);
+  return { mw: split.total, cop: split.cop, freeCooling: split.freeCooling };
+}
+
+function emptyShares(): FlowShares {
+  return { it: 0, cooling: 0, transport: 0, loss: 0, total: 0 };
+}
+
+function addShares(into: FlowShares, part: FlowShares, hours: number) {
+  into.it += (part.it * hours) / 1000;
+  into.cooling += (part.cooling * hours) / 1000;
+  into.transport += (part.transport * hours) / 1000;
+  into.loss += (part.loss * hours) / 1000;
+  into.total += (part.total * hours) / 1000;
 }
 
 function peakBin(bins: ClimateBin[]): ClimateBin {
@@ -250,12 +329,12 @@ export function resolveItMw(
  * Null when no IT load is entered.
  * A string when the draft or the station cannot be evaluated.
  */
-export function evaluateEnergy(
+export function evaluateFlows(
   itMw: number | null,
   architecture: CoolingArchitecture,
   utilization: number,
   station: ClimateStation | null
-): EnergyResult | string | null {
+): EnergyFlows | string | null {
   if (itMw == null) return null;
   if (!Number.isFinite(itMw) || itMw <= 0 || itMw > MW_MAX) {
     return `Enter an IT load between 0 and ${MW_MAX.toLocaleString()} MW.`;
@@ -271,37 +350,57 @@ export function evaluateEnergy(
   if (weight <= 0) return "No climate station for this site.";
 
   const itAnnual = itMw * utilization;
-  let facilityMwh = 0;
+  const annual = emptyShares();
   let freeCoolingHours = 0;
   for (const bin of station.bins) {
     const hours = (bin.hours / weight) * HOURS_PER_YEAR;
-    const part = facilityPowerMw(itAnnual, binOutdoorF(bin, architecture), architecture);
-    facilityMwh += part.mw * hours;
+    const part = powerSplit(itAnnual, binOutdoorF(bin, architecture), architecture);
+    addShares(annual, part, hours);
     if (part.freeCooling) freeCoolingHours += hours;
   }
   const itMwh = itAnnual * HOURS_PER_YEAR;
   const warm = peakBin(station.bins);
-  const peak = facilityPowerMw(itMw, binOutdoorF(warm, architecture), architecture);
+  const peakSplit = powerSplit(itMw, binOutdoorF(warm, architecture), architecture);
+  const peak: FlowShares = {
+    it: peakSplit.it,
+    cooling: peakSplit.cooling,
+    transport: peakSplit.transport,
+    loss: peakSplit.loss,
+    total: peakSplit.total,
+  };
 
   return {
     itMw,
     utilization,
     architecture,
-    annualPue: facilityMwh / itMwh,
-    peakPue: peak.mw / itMw,
-    annualGwh: facilityMwh / 1000,
-    peakFacilityMw: peak.mw,
+    annualPue: (annual.total * 1000) / itMwh,
+    peakPue: peak.total / itMw,
+    annualGwh: annual.total,
+    peakFacilityMw: peak.total,
     freeCoolingHours,
     stationId: station.id,
     warmestBinF: warm.dbF,
+    annual,
+    peak,
+    peakCop: peakSplit.cop,
+    peakFreeCooling: peakSplit.freeCooling,
   };
 }
 
-export function evaluateEnergyDraft(
+export function evaluateEnergy(
+  itMw: number | null,
+  architecture: CoolingArchitecture,
+  utilization: number,
+  station: ClimateStation | null
+): EnergyResult | string | null {
+  return evaluateFlows(itMw, architecture, utilization, station);
+}
+
+export function evaluateFlowsDraft(
   scenario: ScenarioDraft,
   energy: EnergyDraft,
   station: ClimateStation | null
-): EnergyResult | string | null {
+): EnergyFlows | string | null {
   const it = resolveItMw(energy, scenario);
   if (it === "empty") return null;
   if (it === "invalid") {
@@ -311,5 +410,13 @@ export function evaluateEnergyDraft(
   if (utilization === "invalid") {
     return "Utilization must be greater than 0 and at most 1.";
   }
-  return evaluateEnergy(it, energy.architecture, utilization, station);
+  return evaluateFlows(it, energy.architecture, utilization, station);
+}
+
+export function evaluateEnergyDraft(
+  scenario: ScenarioDraft,
+  energy: EnergyDraft,
+  station: ClimateStation | null
+): EnergyResult | string | null {
+  return evaluateFlowsDraft(scenario, energy, station);
 }

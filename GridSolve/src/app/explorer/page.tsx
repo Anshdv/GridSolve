@@ -270,8 +270,14 @@ export default function Explorer() {
           scoreResult: scoreSubstation(s, inputs),
         }));
         setScored(nextScored);
+        const requested = new URLSearchParams(window.location.search).get("site");
+        const fromUrl =
+          requested && nextScored.some((row) => row.id === requested)
+            ? requested
+            : null;
         setSelectedName(
-          sortSubstations(nextScored, "power", makeScoreOf(inputs))[0]?.id ??
+          fromUrl ??
+            sortSubstations(nextScored, "power", makeScoreOf(inputs))[0]?.id ??
             null
         );
       })
@@ -316,10 +322,11 @@ export default function Explorer() {
     const url = new URL(window.location.href);
     writeScenarioSearch(url, scenario);
     writeEnergySearch(url, energy);
+    if (selectedName) url.searchParams.set("site", selectedName);
     const next = `${url.pathname}${url.search}${url.hash}`;
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (next !== current) window.history.replaceState(null, "", next);
-  }, [scenario, energy, scenarioReady]);
+  }, [scenario, energy, scenarioReady, selectedName]);
 
   const scoreOf = useMemo(
     () => (scored ? makeScoreOf(scoreInputs(scored)) : null),
