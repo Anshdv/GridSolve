@@ -438,7 +438,11 @@ export default function Methodology() {
             architecture, and utilization on that page change the drawing.
             The drawing is a one-line of the facility: the substation feed, the
             server hall, the cooling plant for the architecture you pick, and
-            the heat rejected outdoors.
+            the heat rejected outdoors. Below that drawing, facility power is
+            plotted across the station’s temperature bins, the same IT load is
+            scored on air, water, and liquid plants, and the page lists the
+            interconnection adder, compressor hours, annual IT energy, and
+            heat rejected at the peak.
             The page also reports annual PUE, annual energy, peak PUE, and
             peak facility MW. Annual PUE is annual facility energy
             divided by annual IT energy. Annual IT energy is the nameplate

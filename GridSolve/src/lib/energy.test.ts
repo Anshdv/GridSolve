@@ -16,6 +16,7 @@ import {
   evaluateEnergy,
   evaluateEnergyDraft,
   evaluateFlows,
+  loadProfile,
   powerSplit,
   type EnergyResult,
 } from "./energy";
@@ -240,5 +241,18 @@ describe("catalog csv", () => {
     close(flows.annual.total, flows.annualGwh);
     close(flows.peak.total, flows.peakFacilityMw);
     close(flows.peak.it + flows.peak.cooling + flows.peak.transport + flows.peak.loss, flows.peak.total);
+  });
+
+  it("rescales each outdoor bin to a full year and raises facility power as it gets hotter", () => {
+    const climate = station("bins", [
+      { dbF: 32.5, wbF: 28, hours: 6000 },
+      { dbF: 92.5, wbF: 70, hours: 2760 },
+    ]);
+    const profile = loadProfile(10, "air", climate);
+    close(profile.reduce((sum, bin) => sum + bin.hours, 0), 8760);
+    assert.equal(profile[0].freeCooling, true);
+    assert.equal(profile[1].freeCooling, false);
+    assert.ok(profile[1].facilityMw > profile[0].facilityMw);
+    assert.ok(profile[1].coolingMw > 0);
   });
 });

@@ -18,6 +18,7 @@ import {
   type EnergyDraft,
   type EnergyFlows,
 } from "@/lib/energy";
+import EnergySupplement from "./EnergySupplement";
 import FacilitySchematic from "./FacilitySchematic";
 import {
   EMPTY_SCENARIO,
@@ -130,16 +131,16 @@ export default function EnergyModel() {
           </div>
         ) : (
           <>
-            <h1 className="mt-4 text-xl font-semibold tracking-tight text-white md:text-2xl">
-              {site.name}
-            </h1>
-            <p className="mt-1 text-sm text-neutral-300">
-              {site.county} County, {site.state} · {site.region}
-            </p>
-
-            <div className="mt-8 grid items-start gap-10 lg:grid-cols-[16rem_minmax(0,1fr)]">
+            <div className="mt-4 grid items-center gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10">
+              <div>
+              <h1 className="text-xl font-semibold tracking-tight text-white md:text-2xl">
+                {site.name}
+              </h1>
+              <p className="mt-1 text-sm text-neutral-300">
+                {site.county} County, {site.state} · {site.region}
+              </p>
               <form
-                className="space-y-4"
+                className="mt-5 space-y-4"
                 onSubmit={(event) => event.preventDefault()}
               >
                 <label className="block">
@@ -234,8 +235,9 @@ export default function EnergyModel() {
                   Use peak as target load
                 </button>
               </form>
+              </div>
 
-              <div>
+              <div className="min-w-0">
                 {climateStatus === "loading" && (
                   <p className="text-sm text-neutral-300">Loading climate for this site.</p>
                 )}
@@ -256,8 +258,10 @@ export default function EnergyModel() {
               </div>
             </div>
 
+            {station && flows && <EnergySupplement flows={flows} station={station} />}
+
             {station && flows && (
-              <p className="mt-8 max-w-2xl text-[11px] leading-relaxed text-neutral-400">
+              <p className="mt-6 max-w-2xl text-[11px] leading-relaxed text-neutral-400">
                 {station.name}, {station.yearStart}–{station.yearEnd}. The cooling
                 plant removes heat from the IT load plus a small room overhead.
                 {station.shortRecord ? " This station’s sample is short." : ""}

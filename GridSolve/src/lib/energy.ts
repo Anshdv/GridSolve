@@ -275,6 +275,41 @@ export function powerSplit(
   };
 }
 
+export type LoadBin = {
+  dbF: number;
+  /** Temperature the architecture tracks, °F. */
+  outdoorF: number;
+  /** Hours in the average year, rescaled to 8,760. */
+  hours: number;
+  facilityMw: number;
+  coolingMw: number;
+  freeCooling: boolean;
+};
+
+/** Nameplate facility power in each outdoor bin. Utilization does not enter. */
+export function loadProfile(
+  itMw: number,
+  architecture: CoolingArchitecture,
+  station: ClimateStation
+): LoadBin[] {
+  const weight = station.bins.reduce((sum, bin) => sum + bin.hours, 0);
+  return [...station.bins]
+    .filter((bin) => bin.hours > 0)
+    .sort((a, b) => a.dbF - b.dbF)
+    .map((bin) => {
+      const outdoorF = binOutdoorF(bin, architecture);
+      const split = powerSplit(itMw, outdoorF, architecture);
+      return {
+        dbF: bin.dbF,
+        outdoorF,
+        hours: weight > 0 ? (bin.hours / weight) * HOURS_PER_YEAR : 0,
+        facilityMw: split.total,
+        coolingMw: split.cooling,
+        freeCooling: split.freeCooling,
+      };
+    });
+}
+
 export function facilityPowerMw(
   itMw: number,
   outdoorF: number,
