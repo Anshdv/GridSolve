@@ -3,8 +3,6 @@
 import type { ClimateStation } from "@/lib/climate";
 import {
   ARCHITECTURE_LIST,
-  HOURS_PER_YEAR,
-  ROOM_OVERHEAD,
   assumptionsForArchitecture,
   evaluateFlows,
   formatSig,
@@ -43,7 +41,9 @@ function LoadProfile({
   const plotW = width - padL - padR;
   const plotH = height - padT - padB;
   const queued = queuedMw != null && Number.isFinite(queuedMw) && queuedMw > 0 ? queuedMw : null;
-  const maxMw = Math.max(...bins.map((bin) => bin.facilityMw), itMw, queued ?? 0, 1);
+  const facilityMax = Math.max(...bins.map((bin) => bin.facilityMw), itMw, 1);
+  const queuedOnScale = queued != null && queued <= facilityMax * 1.35;
+  const maxMw = queuedOnScale && queued != null ? Math.max(facilityMax, queued) : facilityMax;
   const barW = plotW / bins.length;
   const yOf = (mw: number) => padT + plotH - (mw / maxMw) * plotH;
   const itY = yOf(itMw);
@@ -74,7 +74,7 @@ function LoadProfile({
       <text x={padL - 6} y={itY + 4} fill={MUTED} fontFamily={MONO} fontSize="11" textAnchor="end">
         IT
       </text>
-      {queued != null && (
+      {queuedOnScale && queued != null && (
         <>
           <line
             x1={padL}
@@ -158,9 +158,6 @@ export default function EnergySupplement({
   const profile = loadProfile(flows.itMw, flows.architecture, station, assumptions);
   const spec = ARCHITECTURE_LIST.find((item) => item.id === flows.architecture);
   const threshold = spec ? spec.freeCoolingSetpointF - spec.freeCoolingApproachF : null;
-  const adder = Number(flows.peak.total.toPrecision(3)) - Number(flows.peak.it.toPrecision(3));
-  const compressorHours = Math.max(0, HOURS_PER_YEAR - flows.freeCoolingHours);
-  const heatPeak = flows.peak.it * (1 + ROOM_OVERHEAD);
   const compared = ARCHITECTURE_LIST.map((architecture) => {
     const result = evaluateFlows(
       flows.itMw,
@@ -174,15 +171,18 @@ export default function EnergySupplement({
   }).filter((row) => row != null);
 
   return (
-    <section className="mt-8 border-t border-white/10 pt-6">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+    <section className="mt-10 border-t border-white/10 pt-8">
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(16rem,0.85fr)] lg:items-start">
         <div className="min-w-0">
-          <h2 className="text-sm font-medium text-white">Facility power by outdoor temperature</h2>
-          <p className="mt-1 text-[11px] leading-relaxed text-neutral-300">
-            Each bar is nameplate facility power in a 5°F bin
-            {spec ? `, against ${spec.outdoor}` : ""}. Blue is the economizer. Amber is the compressor.
-            The dashed line is the IT nameplate. The bright bar sets the peak.
-            {threshold != null ? ` The compressor starts above ${threshold}°F.` : ""}
+          <h2 className="text-sm font-medium text-white">Power by temperature</h2>
+          <p className="mt-1 text-[12px] text-neutral-400">
+            Blue is the economizer, amber is the compressor, the bright bar is the peak
+            {threshold != null ? ` above ${threshold}°F` : ""}.
+            {queuedMw != null &&
+            Number.isFinite(queuedMw) &&
+            queuedMw > Math.max(...profile.map((bin) => bin.facilityMw), flows.itMw, 1) * 1.35
+              ? ` Queued ${formatSig(queuedMw)} MW is above this scale.`
+              : ""}
           </p>
           <div className="mt-3">
             <LoadProfile
@@ -196,10 +196,8 @@ export default function EnergySupplement({
         </div>
 
         <div className="min-w-0">
-          <h2 className="text-sm font-medium text-white">Same load, three plants</h2>
-          <p className="mt-1 text-[11px] leading-relaxed text-neutral-300">
-            The IT nameplate and utilization stay put. Only the cooling plant changes.
-          </p>
+          <h2 className="text-sm font-medium text-white">Three plants</h2>
+          <p className="mt-1 text-[12px] text-neutral-400">Same IT load. Only the plant changes.</p>
           <div className="mt-3 overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <thead>
@@ -247,39 +245,6 @@ export default function EnergySupplement({
           </div>
         </div>
       </div>
-
-      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-white/10 pt-4 sm:grid-cols-4">
-        <Metric
-          label="Interconnection adder"
-          value={`${formatSig(adder)} MW`}
-          detail="Peak facility minus the IT nameplate."
-        />
-        <Metric
-          label="Compressor hours"
-          value={`${formatSig(compressorHours)} h`}
-          detail={`${Math.round((compressorHours / HOURS_PER_YEAR) * 100)}% of the year.`}
-        />
-        <Metric
-          label="Annual IT energy"
-          value={`${formatSig(flows.annual.it)} GWh`}
-          detail={`Facility total ${formatSig(flows.annual.total)} GWh.`}
-        />
-        <Metric
-          label="Heat at the peak"
-          value={`${formatSig(heatPeak)} MW`}
-          detail="Thermal. IT plus the room overhead."
-        />
-      </dl>
     </section>
-  );
-}
-
-function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return (
-    <div>
-      <dt className="text-[11px] text-neutral-300">{label}</dt>
-      <dd className="mt-1 font-tele text-sm text-white tabular-nums">{value}</dd>
-      <dd className="mt-1 text-[11px] leading-relaxed text-neutral-400">{detail}</dd>
-    </div>
   );
 }

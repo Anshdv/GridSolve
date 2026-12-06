@@ -9,7 +9,6 @@ import type { Substation } from "@/lib/data-meta";
 import { makeScoreOf } from "@/lib/scores";
 import { scoreInputs, scoreSubstation as scoreSite } from "@/lib/siteScore";
 import {
-  ARCHITECTURES,
   ENERGY_PAGE_IT_DEFAULT,
   IT_PRESETS,
   DEFAULT_ENERGY,
@@ -166,11 +165,8 @@ export default function EnergyModel() {
               <p className="mt-1 text-sm text-neutral-300">
                 {site.county} County, {site.state} · {site.region}
               </p>
-              <p className="mt-3 text-[11px] text-neutral-400">
-                Queued generation {site.hasActiveQueue ? `${formatSig(site.queuedMw)} MW` : "—"}.
-                Reference only. It is not the IT load.
-              </p>
-              <div className="mt-3 flex flex-wrap items-end gap-2" role="group" aria-label="IT nameplate">
+              <div className="mt-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div className="flex flex-wrap items-end gap-2" role="group" aria-label="IT nameplate">
                 {IT_PRESETS.map((mw) => {
                   const selected = energy.itMw.trim() === String(mw);
                   return (
@@ -207,29 +203,7 @@ export default function EnergyModel() {
                   />
                 </label>
               </div>
-            </div>
-
-            {band && flows && assumptions && typeof assumptions !== "string" && (
-              <EnergyReport
-                site={site}
-                station={station}
-                flows={flows}
-                band={band}
-                assumptions={assumptions}
-                energy={energy}
-                onEnergyChange={setEnergy}
-                scores={scores}
-              />
-            )}
-            {message && <p className="no-print mt-4 text-sm text-amber-200">{message}</p>}
-            {!flows && !message && climateStatus === "ready" && (
-              <p className="no-print mt-4 text-sm text-neutral-300">
-                Choose 20, 50, 100, or 300 MW, or type a custom IT nameplate.
-              </p>
-            )}
-
-            <div className="no-print mt-6 grid items-start gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-10">
-              <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
+              <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => event.preventDefault()}>
                 <EnergyAssumptions
                   energy={energy}
                   onEnergyChange={(next) => {
@@ -245,15 +219,11 @@ export default function EnergyModel() {
                     setEnergy({ ...next, assumptions: kept });
                   }}
                 />
-                <p className="text-[11px] leading-relaxed text-neutral-300">
-                  {ARCHITECTURES[energy.architecture].detail} Utilization scales the year’s energy.
-                  It does not change the peak.
-                </p>
                 <div className="flex flex-wrap gap-1" role="group" aria-label="What the diagram shows">
                   {(
                     [
-                      ["annual", "Annual energy"],
-                      ["peak", "Peak demand"],
+                      ["peak", "Peak"],
+                      ["annual", "Year"],
                     ] as const
                   ).map(([id, label]) => {
                     const selected = view === id;
@@ -274,40 +244,62 @@ export default function EnergyModel() {
                     );
                   })}
                 </div>
-                <button
-                  type="button"
-                  disabled={!flows}
-                  onClick={() => {
-                    if (!flows) return;
-                    setScenario({ ...scenario, targetMw: formatSig(flows.peakFacilityMw) });
-                  }}
-                  className="rounded border border-white/10 px-2.5 py-1 text-[11px] text-neutral-200 transition-colors hover:border-white/25 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Use peak as target load
-                </button>
               </form>
-              <div className="min-w-0 overflow-x-auto">
-                {climateStatus === "loading" && (
-                  <p className="text-sm text-neutral-300">Loading climate for this site.</p>
-                )}
-                {climateStatus === "error" && (
-                  <p className="text-sm text-amber-200">Climate data did not load.</p>
-                )}
-                {flows && (
-                  <FacilitySchematic key={`${view}-${flows.architecture}`} flows={flows} view={view} />
-                )}
               </div>
+              <p className="mt-3 text-[12px] text-neutral-400">
+                Queued generation {site.hasActiveQueue ? `${formatSig(site.queuedMw)} MW` : "—"}, chart reference only.
+              </p>
             </div>
 
-            {station && flows && assumptions && typeof assumptions !== "string" && (
-              <div className="no-print">
-                <EnergySupplement
-                  flows={flows}
-                  station={station}
-                  queuedMw={site.hasActiveQueue ? site.queuedMw : null}
-                  assumptions={assumptions}
-                />
-              </div>
+            {message && <p className="no-print mt-4 text-sm text-amber-200">{message}</p>}
+            {!flows && !message && climateStatus === "ready" && (
+              <p className="no-print mt-4 text-sm text-neutral-300">
+                Choose 20, 50, 100, or 300 MW, or type a custom IT nameplate.
+              </p>
+            )}
+
+            {band && flows && assumptions && typeof assumptions !== "string" && (
+              <EnergyReport
+                site={site}
+                station={station}
+                flows={flows}
+                band={band}
+                assumptions={assumptions}
+                energy={energy}
+                onEnergyChange={setEnergy}
+                scores={scores}
+              >
+                <div className="mt-10">
+                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+                    <h2 className="text-sm font-medium text-white">Where it goes</h2>
+                    <button
+                      type="button"
+                      disabled={!flows}
+                      onClick={() => setScenario({ ...scenario, targetMw: formatSig(flows.peakFacilityMw) })}
+                      className="text-[12px] text-neutral-300 underline decoration-white/20 underline-offset-2 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Use peak as target load
+                    </button>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <FacilitySchematic key={`${view}-${flows.architecture}`} flows={flows} view={view} />
+                  </div>
+                  {station && (
+                    <EnergySupplement
+                      flows={flows}
+                      station={station}
+                      queuedMw={site.hasActiveQueue ? site.queuedMw : null}
+                      assumptions={assumptions}
+                    />
+                  )}
+                </div>
+              </EnergyReport>
+            )}
+            {climateStatus === "loading" && (
+              <p className="no-print mt-6 text-sm text-neutral-300">Loading climate for this site.</p>
+            )}
+            {climateStatus === "error" && (
+              <p className="no-print mt-6 text-sm text-amber-200">Climate data did not load.</p>
             )}
           </>
         )}

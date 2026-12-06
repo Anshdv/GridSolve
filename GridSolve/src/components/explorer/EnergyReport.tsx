@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ClimateStation } from "@/lib/climate";
 import {
   COST_NOTE,
@@ -28,7 +28,6 @@ import { tierMeta, type Substation } from "@/lib/data-meta";
 import { getExplorerContactEmail } from "@/lib/explorerContact";
 import {
   ENERGY_MODEL,
-  RANGE_SHIFT,
   envelope,
   formatSig,
   formatUsd,
@@ -59,6 +58,7 @@ export default function EnergyReport({
   energy,
   onEnergyChange,
   scores,
+  children,
 }: {
   site: Substation;
   station: ClimateStation | null;
@@ -68,13 +68,16 @@ export default function EnergyReport({
   energy: EnergyDraft;
   onEnergyChange: (next: EnergyDraft) => void;
   scores: { site: string; power: string; risk: string; combined: string };
+  children?: ReactNode;
 }) {
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const peak = envelope(band.base.peakFacilityMw, band.low.peakFacilityMw, band.high.peakFacilityMw);
   const annual = envelope(band.base.annualGwh, band.low.annualGwh, band.high.annualGwh);
   const adjusted = site.hasActiveQueue && Number.isFinite(site.adjustedMw) ? site.adjustedMw : null;
   const fit = gridFit(peak.base, adjusted, site.hasActiveQueue);
+  const fitLabel = fit == null ? "—" : fit === "fits" ? "Fits" : fit === "tight" ? "Tight" : "Exceeds";
   const cost = interconnectionCostUsd(peak.base, site.medianNetworkCostPerKw);
   const tier = tierMeta(site.modelTier);
   const miles = stationMiles(site, station);
@@ -96,7 +99,7 @@ export default function EnergyReport({
     `${site.county} County, ${site.state} · ${site.region}`,
     `IT nameplate: ${formatSig(flows.itMw)} MW`,
     `Peak request estimate: ${formatSig(peak.base)} MW (${formatSig(peak.low)}–${formatSig(peak.high)})`,
-    `Grid fit: ${fit ?? "—"}`,
+    `Grid fit: ${fitLabel}`,
     ENERGY_MODEL.boundary,
   ].join("\n");
   const mailto = `mailto:${getExplorerContactEmail()}?subject=${encodeURIComponent(
@@ -106,126 +109,104 @@ export default function EnergyReport({
   return (
     <>
       <div className="no-print">
-        <p className="text-[11px] leading-relaxed text-neutral-300">
-          {station
-            ? `${station.name}, ${station.yearStart}–${station.yearEnd}`
-            : "No climate station"}
-          {miles != null ? ` · ${formatSig(miles)} mi` : " · — mi"}
+        <p className="text-[12px] text-neutral-400">
+          {station ? `${station.name} · ${station.yearStart}–${station.yearEnd}` : "No climate station"}
+          <span className="text-neutral-600"> · </span>
+          {miles != null ? `${formatSig(miles)} mi` : "— mi"}
           {station?.shortRecord ? " · short sample" : ""}
-          {site.approxLocation ? " · distance uses the plotted point, which is approximate" : ""}
+          {site.approxLocation ? " · plotted point is approximate" : ""}
         </p>
         {miles != null && miles > STATION_WARN_MILES && (
-          <p className="mt-1 text-[11px] leading-relaxed text-amber-200">
-            This station is {formatSig(miles)} miles from the substation, past 50 miles. The
-            temperature sample may not match the site.
+          <p className="mt-2 text-[12px] text-amber-200">
+            {formatSig(miles)} miles away, past 50. The temperature sample may not match this site.
           </p>
         )}
 
-        <section className="mt-6 border-t border-white/10 pt-4">
-          <h2 className="text-sm font-medium text-white">How much to request</h2>
-          <dl className="mt-3 grid gap-x-8 gap-y-5 sm:grid-cols-3">
-            <div>
-              <dt className="text-[11px] text-neutral-300">Peak request, estimate</dt>
-              <dd className="mt-1 font-tele text-lg text-white tabular-nums">
-                {formatSig(peak.base)} MW
-              </dd>
-              <dd className="mt-1 text-[11px] leading-relaxed text-neutral-400">
-                Low {formatSig(peak.low)} MW · high {formatSig(peak.high)} MW. The base case uses
-                the assumptions below.
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] text-neutral-300">Grid fit, estimate</dt>
-              <dd className="mt-1 font-tele text-lg text-white">{fit ?? "—"}</dd>
-              <dd className="mt-1 text-[11px] leading-relaxed text-neutral-400">
-                Adjusted queue {formatSig(adjusted)} MW. Tight means the request is at least{" "}
-                {Math.round(FIT_TIGHT * 100)}% of that figure and not over it. {QUEUE_FIT_NOTE}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-[11px] text-neutral-300">Interconnection cost, estimate</dt>
-              <dd className="mt-1 font-tele text-lg text-white tabular-nums">{formatUsd(cost)}</dd>
-              <dd className="mt-1 text-[11px] leading-relaxed text-neutral-400">
-                {COST_NOTE} Peak MW × 1,000 × {formatSig(site.medianNetworkCostPerKw)} $/kW.
-              </dd>
-              <dd className="mt-1 text-[11px] text-neutral-400">
-                {tier.label} model · region concordance {formatSig(site.regionConcordance)}
-              </dd>
-            </div>
-          </dl>
-          <dl className="mt-5 grid gap-x-8 gap-y-3 border-t border-white/5 pt-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Fact label="Annual energy, estimate" value={`${formatSig(annual.base)} GWh`} detail={`Low ${formatSig(annual.low)} · high ${formatSig(annual.high)} GWh`} />
-            <Fact label="Annual PUE, estimate" value={formatSig(flows.annualPue)} detail="Annual facility energy ÷ annual IT energy." />
-            <Fact label="Peak PUE, estimate" value={formatSig(flows.peakPue)} detail="Peak facility MW ÷ IT nameplate." />
-            <Fact
-              label="Scores, relative"
-              value={scores.site}
-              detail={`Power ${scores.power} · risk ${scores.risk} · combined ${scores.combined}`}
-            />
-          </dl>
-        </section>
+        <dl className="mt-8 grid divide-y divide-white/10 border-y border-white/10 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <Answer
+            label="Peak request"
+            value={`${formatSig(peak.base)} MW`}
+            note={`${formatSig(peak.low)}–${formatSig(peak.high)} MW`}
+          />
+          <Answer
+            label="Grid fit"
+            value={fitLabel}
+            note={`Adjusted queue ${formatSig(adjusted)} MW`}
+          />
+          <Answer
+            label="Connection cost"
+            value={formatUsd(cost)}
+            note={`${tier.label} · concordance ${formatSig(site.regionConcordance)}`}
+          />
+        </dl>
+        <p className="mt-3 max-w-3xl text-[12px] leading-relaxed text-neutral-400">
+          Estimates. Tight is a request at least {Math.round(FIT_TIGHT * 100)}% of the adjusted queue.{" "}
+          {QUEUE_FIT_NOTE} {COST_NOTE}
+        </p>
 
-        <section className="mt-8 border-t border-white/10 pt-4">
-          <h2 className="text-sm font-medium text-white">Phased ramp</h2>
-          <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-neutral-300">
-            IT megawatts added each year after the nameplate. The line is the peak request that
-            nameplate would make. The flat line is the adjusted queue.
-          </p>
-          <label className="mt-3 block max-w-[12rem]">
-            <span className="font-tele text-[10px] uppercase tracking-[0.12em] text-neutral-400">
-              MW added per year
+        <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+          <Quiet label="Annual energy" value={`${formatSig(annual.base)} GWh`} note={`${formatSig(annual.low)}–${formatSig(annual.high)}`} />
+          <Quiet label="Annual PUE" value={formatSig(flows.annualPue)} note="Facility ÷ IT" />
+          <Quiet label="Peak PUE" value={formatSig(flows.peakPue)} note="Peak ÷ nameplate" />
+          <Quiet label="Site score" value={scores.site} note={`Power ${scores.power} · risk ${scores.risk}`} />
+        </dl>
+
+        {children}
+
+        <section className="mt-10 border-t border-white/10">
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((open) => !open)}
+            className="flex w-full items-center justify-between gap-4 py-4 text-left"
+          >
+            <span>
+              <span className="block text-sm font-medium text-white">Build-out and operating cost</span>
+              <span className="mt-1 block font-tele text-[12px] tabular-nums text-neutral-400">
+                Water {water == null ? "—" : water === 0 ? "0" : formatSig(water)} gal/yr
+                <span className="text-neutral-600"> · </span>
+                Bill {formatUsd(energyCost)}
+                <span className="text-neutral-600"> · </span>
+                {co2 == null ? "—" : `${formatSig(co2)} t`} CO2
+              </span>
             </span>
-            <input
-              inputMode="decimal"
-              value={energy.rampMw ?? ""}
-              placeholder="—"
-              onChange={(event) => onEnergyChange({ ...energy, rampMw: event.target.value })}
-              className={inputClass}
-            />
-          </label>
-          {ramp === "invalid" && (
-            <p className="mt-2 text-[11px] text-amber-200">Enter 0 to 5,000 MW per year.</p>
+            <span className="shrink-0 text-[12px] text-neutral-400">{moreOpen ? "Hide" : "Show"}</span>
+          </button>
+          {moreOpen && (
+            <div className="pb-6">
+              <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
+                <label className="block">
+                  <span className="text-[12px] text-neutral-300">IT megawatts added each year</span>
+                  <input
+                    inputMode="decimal"
+                    value={energy.rampMw ?? ""}
+                    placeholder="—"
+                    onChange={(event) => onEnergyChange({ ...energy, rampMw: event.target.value })}
+                    className={inputClass}
+                  />
+                  {ramp === "invalid" && (
+                    <span className="mt-2 block text-[12px] text-amber-200">Enter 0 to 5,000.</span>
+                  )}
+                </label>
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+                  <Quiet label="Cooling water" value={water == null ? "—" : water === 0 ? "0 gal/yr" : `${formatSig(water)} gal/yr`} note={flows.architecture === "water" ? "Tower evaporation" : "Dry rejection"} />
+                  <Quiet label="Drought" value={drought == null ? "—" : formatSig(drought)} note="FEMA, higher is worse" />
+                  <Quiet label="Energy bill" value={formatUsd(energyCost)} note={rate == null ? "No state rate" : `${formatSig(rate)} $/kWh`} />
+                  <Quiet label="CO2" value={co2 == null ? "—" : `${formatSig(co2)} t`} note={factor == null ? "No state factor" : `${formatSig(factor)} lb/MWh`} />
+                </dl>
+              </div>
+              {rampPoints && <RampChart points={rampPoints} />}
+              {ramp == null && <p className="mt-4 text-[12px] text-neutral-500">Add megawatts per year to draw the ramp.</p>}
+              <p className="mt-4 max-w-3xl text-[11px] leading-relaxed text-neutral-500">
+                {WATER_SOURCE} {FEMA_DISCLAIMER}
+              </p>
+              <p className="mt-2 max-w-3xl text-[11px] leading-relaxed text-neutral-500">{ELECTRICITY_SOURCE}</p>
+              <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-neutral-500">{EMISSIONS_SOURCE}</p>
+            </div>
           )}
-          {ramp == null && <p className="mt-3 text-[11px] text-neutral-400">—</p>}
-          {rampPoints && <RampChart points={rampPoints} />}
         </section>
 
-        <section className="mt-8 border-t border-white/10 pt-4">
-          <h2 className="text-sm font-medium text-white">Water, power bill, and CO2</h2>
-          <dl className="mt-3 grid gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Fact
-              label="Cooling water, estimate"
-              value={water == null ? "—" : water === 0 ? "0 gal/yr" : `${formatSig(water)} gal/yr`}
-              detail={WATER_SOURCE}
-            />
-            <Fact
-              label="Drought, FEMA"
-              value={drought == null ? "—" : formatSig(drought)}
-              detail="County score, 0–100, higher is worse. Same score for every substation in the county."
-            />
-            <Fact
-              label="Annual energy cost, estimate"
-              value={formatUsd(energyCost)}
-              detail={
-                rate == null
-                  ? "No industrial rate for this state."
-                  : `${formatSig(rate)} $/kWh industrial, ${site.state}. ${ELECTRICITY_SOURCE}`
-              }
-            />
-            <Fact
-              label="Annual CO2, estimate"
-              value={co2 == null ? "—" : `${formatSig(co2)} t`}
-              detail={
-                factor == null
-                  ? "No grid factor for this state."
-                  : `${formatSig(factor)} lb CO2/MWh, state output. ${EMISSIONS_SOURCE}`
-              }
-            />
-          </dl>
-          <p className="mt-3 text-[11px] leading-relaxed text-neutral-400">{FEMA_DISCLAIMER}</p>
-        </section>
-
-        <section className="mt-8 border-t border-white/10 pt-1">
+        <section className="border-t border-white/10">
           <button
             type="button"
             aria-expanded={assumptionsOpen}
@@ -237,15 +218,9 @@ export default function EnergyReport({
           </button>
           {assumptionsOpen && (
             <div className="pb-2">
-              <p className="max-w-2xl text-[11px] leading-relaxed text-neutral-300">
-                Low and high move room overhead by {RANGE_SHIFT.low.roomOverhead} / +
-                {RANGE_SHIFT.high.roomOverhead}, electrical loss by {RANGE_SHIFT.low.electricalLoss} / +
-                {RANGE_SHIFT.high.electricalLoss}, economizer transport by {RANGE_SHIFT.low.transportFree} / +
-                {RANGE_SHIFT.high.transportFree}, mechanical transport by {RANGE_SHIFT.low.transportMechanical} / +
-                {RANGE_SHIFT.high.transportMechanical}, and second-law efficiency by +
-                {RANGE_SHIFT.low.secondLawEfficiency} / {RANGE_SHIFT.high.secondLawEfficiency}. IT nameplate
-                does not move. Climate is NOAA ISD-Lite hourly temperature, precomputed into 5°F bins.{" "}
-                {ENERGY_MODEL.temperature}
+              <p className="max-w-2xl text-[12px] leading-relaxed text-neutral-400">
+                Low and high shift cooling efficiency and the loss fractions around these values.
+                The IT nameplate stays put. {ENERGY_MODEL.temperature}
               </p>
               <ul className="mt-4 space-y-4">
                 {rows.map((row) => (
@@ -279,7 +254,7 @@ export default function EnergyReport({
           )}
         </section>
 
-        <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-white/10 pt-4">
+        <div className="flex flex-wrap items-center gap-4 border-t border-white/10 py-4">
           <button
             type="button"
             onClick={() => window.print()}
@@ -307,9 +282,8 @@ export default function EnergyReport({
             Discuss this site
           </a>
         </div>
-        <p className="mt-4 max-w-2xl text-[11px] leading-relaxed text-neutral-400">
-          {ENERGY_MODEL.boundary} The address of this page is the shareable screen: it carries the
-          IT load, plant, utilization, ramp, and any assumption you changed.
+        <p className="max-w-2xl pb-2 text-[12px] leading-relaxed text-neutral-500">
+          {ENERGY_MODEL.boundary} This page address keeps the load, plant, ramp, and any assumption you changed.
         </p>
       </div>
 
@@ -332,7 +306,7 @@ export default function EnergyReport({
           Annual PUE {formatSig(flows.annualPue)}. Peak PUE {formatSig(flows.peakPue)}.
         </p>
         <p className="mt-2 text-sm">
-          Grid fit {fit ?? "—"}. Adjusted queue {formatSig(adjusted)} MW. {QUEUE_FIT_NOTE}
+          Grid fit {fitLabel}. Adjusted queue {formatSig(adjusted)} MW. {QUEUE_FIT_NOTE}
         </p>
         <p className="mt-2 text-sm">
           Interconnection cost {formatUsd(cost)}. {COST_NOTE} {tier.label} model. Region concordance{" "}
@@ -356,12 +330,22 @@ export default function EnergyReport({
   );
 }
 
-function Fact({ label, value, detail }: { label: string; value: string; detail: string }) {
+function Answer({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className="py-5 sm:px-6 sm:first:pl-0 sm:last:pr-0">
+      <dt className="text-[12px] text-neutral-400">{label}</dt>
+      <dd className="mt-1.5 font-tele text-2xl tracking-tight text-white tabular-nums">{value}</dd>
+      <dd className="mt-1.5 text-[12px] text-neutral-500">{note}</dd>
+    </div>
+  );
+}
+
+function Quiet({ label, value, note }: { label: string; value: string; note: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] text-neutral-300">{label}</dt>
-      <dd className="mt-1 font-tele text-sm text-white tabular-nums">{value}</dd>
-      <dd className="mt-1 text-[11px] leading-relaxed text-neutral-400">{detail}</dd>
+      <dt className="text-[12px] text-neutral-500">{label}</dt>
+      <dd className="mt-1 font-tele text-sm text-neutral-100 tabular-nums">{value}</dd>
+      <dd className="mt-1 text-[12px] text-neutral-400">{note}</dd>
     </div>
   );
 }
