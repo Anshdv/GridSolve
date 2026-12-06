@@ -58,7 +58,7 @@ export default function About() {
           </p>
         </Section>
 
-        <Section title="Who we are">
+        <Section title="Who am I">
           <p>
             <span className="text-neutral-200">Ansh Devlekar</span> — Founder
             and CEO, {entity}. GridSolve started from a question developers

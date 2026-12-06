@@ -86,7 +86,7 @@ export const pageMetadata = {
   methodology: {
     title: "Interconnection Queue Model & Withdrawal Prediction Methodology",
     description:
-      "How GridSolve applies observed regional withdrawal rates, checks a Cox survival model by ISO and RTO, and computes withdrawal-adjusted queue megawatts at 4,600+ substations.",
+      "What GridSolve’s queue figures, scores, and planning estimates represent, and what they are not.",
     alternates: { canonical: "/methodology" },
   },
   about: {
