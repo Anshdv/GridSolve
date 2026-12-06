@@ -436,6 +436,9 @@ export default function Methodology() {
             substation power goes: IT equipment, the cooling plant, fans and
             pumps, and UPS and distribution losses. The IT nameplate, cooling
             architecture, and utilization on that page change the drawing.
+            The drawing is a one-line of the facility: the substation feed, the
+            server hall, the cooling plant for the architecture you pick, and
+            the heat rejected outdoors.
             The page also reports annual PUE, annual energy, peak PUE, and
             peak facility MW. Annual PUE is annual facility energy
             divided by annual IT energy. Annual IT energy is the nameplate

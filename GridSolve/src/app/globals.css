@@ -111,6 +111,17 @@ body {
   animation: energy-flow-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes energy-pipe {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+
+.energy-pipe {
+  stroke-dasharray: 7 9;
+  animation: energy-pipe 1.35s linear infinite;
+}
+
 .energy-page {
   caret-color: #5b93ff;
   scrollbar-color: rgba(255, 255, 255, 0.28) transparent;

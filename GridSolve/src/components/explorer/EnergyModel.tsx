@@ -17,8 +17,8 @@ import {
   writeEnergySearch,
   type EnergyDraft,
   type EnergyFlows,
-  type FlowShares,
 } from "@/lib/energy";
+import FacilitySchematic from "./FacilitySchematic";
 import {
   EMPTY_SCENARIO,
   scenarioFromSearch,
@@ -29,152 +29,6 @@ import { EnergyAssumptions, type ClimateStatus } from "./FacilityEnergy";
 
 const inputClass =
   "mt-1 w-full rounded border border-white/10 bg-white/[0.03] px-2 py-1.5 font-tele text-sm text-neutral-100 outline-none transition-colors placeholder:text-neutral-600 hover:border-white/20 focus:border-blue-500/60";
-
-type FlowKey = "it" | "cooling" | "transport" | "loss";
-
-const STREAMS: { key: FlowKey; label: string; fill: string }[] = [
-  { key: "it", label: "IT equipment", fill: "#3d7bff" },
-  { key: "cooling", label: "Cooling plant", fill: "#8eb6ff" },
-  { key: "transport", label: "Fans and pumps", fill: "#9aa3b5" },
-  { key: "loss", label: "UPS and distribution", fill: "#f0a63a" },
-];
-
-const STACK_H = 256;
-
-function formatAmount(n: number, unit: "MW" | "GWh"): string {
-  if (unit === "MW") return `${formatMw(n)} MW`;
-  const rounded = n >= 100 ? Math.round(n) : Math.round(n * 10) / 10;
-  const text = Number.isInteger(rounded)
-    ? rounded.toLocaleString()
-    : rounded.toFixed(1);
-  return `${text} GWh`;
-}
-
-function percent(part: number, total: number): string {
-  if (total <= 0) return "0%";
-  return `${Math.round((part / total) * 100)}%`;
-}
-
-function ribbonPath(y1: number, h1: number, y2: number, width: number): string {
-  const a = Math.max(h1, 1.5) / 2;
-  const b = Math.min(Math.max(h1, 1.5), 36) / 2;
-  const c = width * 0.55;
-  return [
-    `M 0 ${y1 - a}`,
-    `C ${c} ${y1 - a}, ${width - c} ${y2 - b}, ${width} ${y2 - b}`,
-    `L ${width} ${y2 + b}`,
-    `C ${width - c} ${y2 + b}, ${c} ${y1 + a}, 0 ${y1 + a}`,
-    "Z",
-  ].join(" ");
-}
-
-function EnergyFlowDiagram({
-  shares,
-  unit,
-  notes,
-}: {
-  shares: FlowShares;
-  unit: "MW" | "GWh";
-  notes: Record<FlowKey, string>;
-}) {
-  const total = shares.total;
-  const rows = STREAMS.map((stream) => ({
-    ...stream,
-    value: shares[stream.key],
-    note: notes[stream.key],
-  }));
-  const positive = rows.filter((row) => row.value > 0);
-  const gap = positive.length > 1 ? 3 : 0;
-  const usable = STACK_H - gap * Math.max(0, positive.length - 1);
-  let cursor = 0;
-  const segments = positive.map((row) => {
-    const h = total > 0 ? (row.value / total) * usable : 0;
-    const mid = cursor + h / 2;
-    const segment = { ...row, h, mid };
-    cursor += h + gap;
-    return segment;
-  });
-
-  return (
-    <figure className="energy-flow-in">
-      <figcaption className="text-sm text-neutral-200 md:sr-only">
-        {formatAmount(total, unit)} drawn from this substation
-      </figcaption>
-      <div className="mt-3 flex gap-3 md:mt-0 md:gap-0">
-        <div className="hidden shrink-0 items-center gap-3 md:flex">
-          <div className="w-[7.5rem]">
-            <div className="text-sm font-medium text-white">Substation</div>
-            <div className="mt-1 font-tele text-xs leading-relaxed text-neutral-300">
-              {formatAmount(total, unit)}
-            </div>
-          </div>
-          <div className="flex h-64 w-3 flex-col" aria-hidden>
-            {segments.map((segment, index) => (
-              <div
-                key={segment.key}
-                style={{
-                  height: segment.h,
-                  marginBottom: index < segments.length - 1 ? gap : 0,
-                  backgroundColor: segment.fill,
-                }}
-              />
-            ))}
-          </div>
-        </div>
-        <svg
-          viewBox={`0 0 96 ${STACK_H}`}
-          className="hidden h-64 w-24 shrink-0 md:block"
-          aria-hidden
-        >
-          {segments.map((segment) => {
-            const index = rows.findIndex((row) => row.key === segment.key);
-            const y2 = index * 64 + 32;
-            return (
-              <path
-                key={segment.key}
-                d={ribbonPath(segment.mid, segment.h, y2, 96)}
-                fill={segment.fill}
-                opacity={0.9}
-              />
-            );
-          })}
-        </svg>
-        <ol className="flex min-w-0 flex-1 flex-col md:h-64">
-          {rows.map((row) => (
-            <li
-              key={row.key}
-              className="flex flex-col justify-center border-b border-white/10 py-3 md:h-16 md:border-white/5 md:py-0"
-            >
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-sm text-white">{row.label}</span>
-                <span className="font-tele text-sm tabular-nums text-white">
-                  {formatAmount(row.value, unit)}
-                </span>
-              </div>
-              <div className="mt-1 flex items-baseline justify-between gap-3">
-                <span className="text-[11px] leading-relaxed text-neutral-300">
-                  {row.note}
-                </span>
-                <span className="shrink-0 font-tele text-[11px] tabular-nums text-neutral-300">
-                  {percent(row.value, total)}
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10 md:hidden">
-                <div
-                  className="h-full rounded-full"
-                  style={{
-                    width: total > 0 ? `${(row.value / total) * 100}%` : "0%",
-                    backgroundColor: row.fill,
-                  }}
-                />
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </figure>
-  );
-}
 
 export default function EnergyModel() {
   const [ready, setReady] = useState(false);
@@ -248,27 +102,12 @@ export default function EnergyModel() {
   const backHref = siteId
     ? explorerSitePath(siteId, scenario, energy)
     : "/explorer";
-  const unit = view === "peak" ? "MW" : "GWh";
-  const shares = flows ? (view === "peak" ? flows.peak : flows.annual) : null;
   const pinned = energy.itMw.trim() !== "";
-
-  const notes: Record<FlowKey, string> = {
-    it: view === "peak" ? "Nameplate compute" : "At the chosen utilization",
-    cooling: flows
-      ? view === "peak"
-        ? flows.peakFreeCooling
-          ? "Compressor off"
-          : `COP ${flows.peakCop?.toFixed(2)}`
-        : `Off ${Math.round(flows.freeCoolingHours).toLocaleString()} hours`
-      : "Removes IT heat",
-    transport: "Air or water movement",
-    loss: "Does not reach the IT load",
-  };
 
   return (
     <main className="energy-page min-h-dvh bg-[#0a0a0b] text-neutral-200">
       <SiteNav variant="explorer" />
-      <div className="mx-auto max-w-5xl px-5 py-6 md:px-8 md:py-8">
+      <div className="mx-auto max-w-[88rem] px-5 py-6 md:px-8 md:py-8">
         <Link
           href={backHref}
           className="text-[11px] text-neutral-300 underline decoration-white/20 underline-offset-2 hover:text-white"
@@ -405,26 +244,14 @@ export default function EnergyModel() {
                 )}
                 {climateStatus === "ready" && !flows && !message && (
                   <p className="max-w-md text-sm leading-relaxed text-neutral-300">
-                    Enter an IT nameplate. The diagram shows where power from this
-                    substation goes: the compute, the cooling plant, the fans and
-                    pumps, and what the UPS and distribution leave behind.
+                    Enter an IT nameplate. The drawing shows the substation feed,
+                    the server hall, and the cooling plant, with the power and
+                    the heat on each one.
                   </p>
                 )}
                 {message && <p className="text-sm text-amber-200">{message}</p>}
-                {flows && shares && (
-                  <>
-                    <EnergyFlowDiagram
-                      key={view}
-                      shares={shares}
-                      unit={unit}
-                      notes={notes}
-                    />
-                    <p className="mt-4 text-[11px] leading-relaxed text-neutral-300">
-                      Annual PUE {flows.annualPue.toFixed(2)}. Peak facility{" "}
-                      {formatMw(flows.peakFacilityMw)} MW
-                      {view === "annual" ? " on the warmest bin" : ""}.
-                    </p>
-                  </>
+                {flows && (
+                  <FacilitySchematic key={`${view}-${flows.architecture}`} flows={flows} view={view} />
                 )}
               </div>
             </div>
