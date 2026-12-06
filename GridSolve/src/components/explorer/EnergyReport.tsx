@@ -59,6 +59,7 @@ export default function EnergyReport({
   energy,
   onEnergyChange,
   scores,
+  diagram,
   children,
 }: {
   site: Substation;
@@ -69,6 +70,7 @@ export default function EnergyReport({
   energy: EnergyDraft;
   onEnergyChange: (next: EnergyDraft) => void;
   scores: { site: string; power: string; risk: string; combined: string };
+  diagram?: ReactNode;
   children?: ReactNode;
 }) {
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
@@ -158,7 +160,9 @@ export default function EnergyReport({
           <Quiet label="Site score" value={scores.site} note={`Power ${scores.power} · risk ${scores.risk}`} />
         </dl>
 
-        <section className="mt-8 border border-white/15 px-4 py-4 sm:px-5">
+        {diagram}
+
+        <section className="mt-10 border border-white/15 px-4 py-4 sm:px-5">
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
               <h2 className="text-sm font-medium text-white">
@@ -166,7 +170,7 @@ export default function EnergyReport({
                 {assumptionEdited ? <span className="ml-2 font-tele text-[12px] font-normal text-blue-300">Edited</span> : null}
               </h2>
               <p className="mt-1 max-w-xl text-[12px] leading-relaxed text-neutral-300">
-                These set the {formatSig(peak.low)}–{formatSig(peak.high)} MW range. Change them to match your plant.
+                These set the {formatSig(peak.low)}–{formatSig(peak.high)} MW range and the chart below. Change them to match your plant.
               </p>
             </div>
             <button

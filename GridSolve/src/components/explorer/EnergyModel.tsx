@@ -268,31 +268,32 @@ export default function EnergyModel() {
                 energy={energy}
                 onEnergyChange={setEnergy}
                 scores={scores}
+                diagram={
+                  <div className="mt-10">
+                    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+                      <h2 className="text-sm font-medium text-white">Where it goes</h2>
+                      <button
+                        type="button"
+                        onClick={() => setScenario({ ...scenario, targetMw: formatSig(flows.peakFacilityMw) })}
+                        className="text-[12px] text-neutral-300 underline decoration-white/20 underline-offset-2 hover:text-white"
+                      >
+                        Use peak as target load
+                      </button>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <FacilitySchematic key={`${view}-${flows.architecture}`} flows={flows} view={view} />
+                    </div>
+                  </div>
+                }
               >
-                <div className="mt-10">
-                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-                    <h2 className="text-sm font-medium text-white">Where it goes</h2>
-                    <button
-                      type="button"
-                      disabled={!flows}
-                      onClick={() => setScenario({ ...scenario, targetMw: formatSig(flows.peakFacilityMw) })}
-                      className="text-[12px] text-neutral-300 underline decoration-white/20 underline-offset-2 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      Use peak as target load
-                    </button>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <FacilitySchematic key={`${view}-${flows.architecture}`} flows={flows} view={view} />
-                  </div>
-                  {station && (
-                    <EnergySupplement
-                      flows={flows}
-                      station={station}
-                      queuedMw={site.hasActiveQueue ? site.queuedMw : null}
-                      assumptions={assumptions}
-                    />
-                  )}
-                </div>
+                {station && (
+                  <EnergySupplement
+                    flows={flows}
+                    station={station}
+                    queuedMw={site.hasActiveQueue ? site.queuedMw : null}
+                    assumptions={assumptions}
+                  />
+                )}
               </EnergyReport>
             )}
             {climateStatus === "loading" && (
