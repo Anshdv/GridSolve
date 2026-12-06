@@ -28,6 +28,7 @@ import { tierMeta, type Substation } from "@/lib/data-meta";
 import { getExplorerContactEmail } from "@/lib/explorerContact";
 import {
   ENERGY_MODEL,
+  defaultAssumptionDraft,
   envelope,
   formatSig,
   formatUsd,
@@ -93,6 +94,12 @@ export default function EnergyReport({
   const rate = industrialRate(site.state);
   const factor = emissionFactor(site.state);
   const rows = assumptionRows(assumptions, energy.assumptions ?? {});
+  const assumptionDefaults = defaultAssumptionDraft(flows.architecture);
+  const assumptionEdited = rows.some((row) => {
+    const baseline = Number(assumptionDefaults[row.key as keyof typeof assumptionDefaults]);
+    const current = Number(row.value);
+    return Number.isFinite(baseline) && Number.isFinite(current) && current !== baseline;
+  });
 
   const body = [
     `Substation: ${site.name}`,
@@ -151,6 +158,80 @@ export default function EnergyReport({
           <Quiet label="Site score" value={scores.site} note={`Power ${scores.power} · risk ${scores.risk}`} />
         </dl>
 
+        <section className="mt-8 border border-white/15 px-4 py-4 sm:px-5">
+          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+            <div className="min-w-0">
+              <h2 className="text-sm font-medium text-white">
+                Assumptions
+                {assumptionEdited ? <span className="ml-2 font-tele text-[12px] font-normal text-blue-300">Edited</span> : null}
+              </h2>
+              <p className="mt-1 max-w-xl text-[12px] leading-relaxed text-neutral-300">
+                These set the {formatSig(peak.low)}–{formatSig(peak.high)} MW range. Change them to match your plant.
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-expanded={assumptionsOpen}
+              onClick={() => setAssumptionsOpen((open) => !open)}
+              className="rounded border border-blue-500/70 px-3 py-1.5 text-[12px] text-white hover:bg-blue-500/10"
+            >
+              {assumptionsOpen ? "Hide assumptions" : "Edit assumptions"}
+            </button>
+          </div>
+          <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3 lg:grid-cols-6">
+            {rows.map((row) => {
+              const baseline = Number(assumptionDefaults[row.key as keyof typeof assumptionDefaults]);
+              const current = Number(row.value);
+              const edited = Number.isFinite(baseline) && Number.isFinite(current) && current !== baseline;
+              const shown = row.unit === "°F" ? `${row.value}°F` : row.value;
+              return (
+                <div key={row.key} className="min-w-0">
+                  <dt className="truncate text-[11px] text-neutral-400">{ASSUMPTION_SHORT[row.key] ?? row.label}</dt>
+                  <dd className={`mt-0.5 font-tele text-[13px] tabular-nums ${edited ? "text-blue-200" : "text-neutral-100"}`}>
+                    {shown}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+          {assumptionsOpen && (
+            <div className="mt-5 border-t border-white/10 pt-4">
+              <p className="max-w-2xl text-[12px] leading-relaxed text-neutral-400">
+                Low and high shift cooling efficiency and the loss fractions around these values.
+                The IT nameplate stays put. {ENERGY_MODEL.temperature}
+              </p>
+              <ul className="mt-4 space-y-4">
+                {rows.map((row) => (
+                  <li key={row.key} className="grid gap-2 border-t border-white/5 pt-3 sm:grid-cols-[14rem_8rem_1fr] sm:items-start">
+                    <label className="text-[13px] text-neutral-200" htmlFor={`assume-${row.key}`}>
+                      {row.label}
+                      <span className="mt-0.5 block text-[11px] text-neutral-400">{row.unit}</span>
+                    </label>
+                    <input
+                      id={`assume-${row.key}`}
+                      inputMode="decimal"
+                      value={row.value}
+                      onChange={(event) =>
+                        onEnergyChange({
+                          ...energy,
+                          assumptions: {
+                            ...(energy.assumptions ?? {}),
+                            [row.key]: event.target.value,
+                          } as AssumptionDraft,
+                        })
+                      }
+                      className={inputClass}
+                    />
+                    <p className="text-[11px] leading-relaxed text-neutral-400">
+                      {row.source} Allowed {row.min} to {row.max}.
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+
         {children}
 
         <section className="mt-10 border-t border-white/10">
@@ -206,55 +287,7 @@ export default function EnergyReport({
           )}
         </section>
 
-        <section className="border-t border-white/10">
-          <button
-            type="button"
-            aria-expanded={assumptionsOpen}
-            onClick={() => setAssumptionsOpen((open) => !open)}
-            className="flex w-full items-center justify-between gap-3 py-3 text-left"
-          >
-            <h2 className="text-sm font-medium text-white">Assumptions</h2>
-            <span className="font-tele text-[11px] text-neutral-400">{assumptionsOpen ? "Hide" : "Edit"}</span>
-          </button>
-          {assumptionsOpen && (
-            <div className="pb-2">
-              <p className="max-w-2xl text-[12px] leading-relaxed text-neutral-400">
-                Low and high shift cooling efficiency and the loss fractions around these values.
-                The IT nameplate stays put. {ENERGY_MODEL.temperature}
-              </p>
-              <ul className="mt-4 space-y-4">
-                {rows.map((row) => (
-                  <li key={row.key} className="grid gap-2 border-t border-white/5 pt-3 sm:grid-cols-[14rem_8rem_1fr] sm:items-start">
-                    <label className="text-[13px] text-neutral-200" htmlFor={`assume-${row.key}`}>
-                      {row.label}
-                      <span className="mt-0.5 block text-[11px] text-neutral-500">{row.unit}</span>
-                    </label>
-                    <input
-                      id={`assume-${row.key}`}
-                      inputMode="decimal"
-                      value={row.value}
-                      onChange={(event) =>
-                        onEnergyChange({
-                          ...energy,
-                          assumptions: {
-                            ...(energy.assumptions ?? {}),
-                            [row.key]: event.target.value,
-                          } as AssumptionDraft,
-                        })
-                      }
-                      className={inputClass}
-                    />
-                    <p className="text-[11px] leading-relaxed text-neutral-400">
-                      {row.source} Allowed {row.min} to {row.max}.
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-
-        <div className="flex flex-wrap items-center gap-4 border-t border-white/10 py-4">
+        <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-white/10 py-4">
           <button
             type="button"
             onClick={() => window.print()}
@@ -329,6 +362,20 @@ export default function EnergyReport({
     </>
   );
 }
+
+const ASSUMPTION_SHORT: Record<string, string> = {
+  roomOverhead: "Overhead",
+  electricalLoss: "UPS loss",
+  transportFree: "Economizer fans",
+  transportMechanical: "Compressor fans",
+  secondLawEfficiency: "Efficiency",
+  copMin: "COP min",
+  copMax: "COP max",
+  freeCoolingApproachF: "Approach",
+  freeCoolingSetpointF: "Setpoint",
+  evaporatorF: "Evaporator",
+  condenserApproachF: "Condenser",
+};
 
 function Answer({ label, value, note }: { label: string; value: string; note: string }) {
   return (
