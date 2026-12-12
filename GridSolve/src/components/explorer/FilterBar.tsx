@@ -60,6 +60,7 @@ export default function FilterBar({
   shown,
   total,
   canSeeRisk = true,
+  canSeeCombined = false,
   canExport = false,
   onExportCsv,
 }: {
@@ -72,6 +73,7 @@ export default function FilterBar({
   shown: number;
   total: number;
   canSeeRisk?: boolean;
+  canSeeCombined?: boolean;
   canExport?: boolean;
   onExportCsv?: () => void;
 }) {
@@ -220,9 +222,11 @@ export default function FilterBar({
             onChange={(e) => onSortChange(e.target.value as SortKey)}
             className={`w-full ${selectClass}`}
           >
-            {SORT_OPTIONS.filter(
-              (o) => canSeeRisk || (o.key !== "risk" && o.key !== "combined")
-            ).map((o) => (
+            {SORT_OPTIONS.filter((o) => {
+              if (o.key === "risk") return canSeeRisk;
+              if (o.key === "combined") return canSeeCombined;
+              return true;
+            }).map((o) => (
               <option key={o.key} value={o.key} className="bg-neutral-900">
                 {o.label}
               </option>

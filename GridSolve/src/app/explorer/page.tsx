@@ -250,15 +250,20 @@ export default function Explorer() {
   }, []);
 
   useEffect(() => {
-    if (!plan.canSeeRisk && (axis === "risk" || axis === "combined")) {
-      setAxis("power");
-      if (sortKey === "risk" || sortKey === "combined") setSortKey("power");
+    if (!plan.canSeeRisk && (axis === "risk" || sortKey === "risk")) {
+      if (axis === "risk") setAxis("power");
+      if (sortKey === "risk") setSortKey("power");
+    }
+    if (!plan.canSeeCombined && (axis === "combined" || sortKey === "combined")) {
+      const fallback = plan.canSeeRisk ? "risk" : "power";
+      if (axis === "combined") setAxis(fallback);
+      if (sortKey === "combined") setSortKey(fallback);
     }
     if (!plan.canCompare) {
       setCompareNames([]);
       setCompareOpen(false);
     }
-  }, [plan.canSeeRisk, plan.canCompare, axis, sortKey]);
+  }, [plan.canSeeRisk, plan.canSeeCombined, plan.canCompare, axis, sortKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -734,7 +739,10 @@ export default function Explorer() {
         <div className="pointer-events-none absolute left-14 right-0 top-4 flex justify-center px-4">
           <div className="pointer-events-auto flex items-center gap-1 rounded-md border border-white/10 bg-[#0a0a0b]/85 p-1 text-[11px] backdrop-blur">
             {(["power", "risk", "combined"] as Axis[]).map((a) => {
-              const locked = !plan.canSeeRisk && a !== "power";
+              const locked =
+                (a === "risk" && !plan.canSeeRisk) ||
+                (a === "combined" && !plan.canSeeCombined);
+              const lockLabel = a === "combined" ? "diligence" : "screening";
               return (
                 <button
                   key={a}
@@ -747,7 +755,7 @@ export default function Explorer() {
                     setSortKey(a);
                   }}
                   aria-pressed={axis === a}
-                  title={locked ? "Diligence license" : undefined}
+                  title={locked ? (a === "combined" ? "Diligence license" : "Screening seat") : undefined}
                   className={`rounded px-2.5 py-1 font-medium transition-colors ${
                     axis === a
                       ? "bg-white/15 text-white"
@@ -757,7 +765,7 @@ export default function Explorer() {
                   }`}
                 >
                   {AXIS_LABEL[a]}
-                  {locked ? " · diligence" : ""}
+                  {locked ? ` · ${lockLabel}` : ""}
                 </button>
               );
             })}
@@ -863,23 +871,24 @@ export default function Explorer() {
             </span>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-neutral-500">
-            {hasFullAccess && plan.canSeeRisk ? (
+            {hasFullAccess && plan.canSeeEnergy ? (
               <>
-                Diligence view — Power, Risk, Combined, compare, and
-                print/CSV. Model reliability varies by region; each panel
-                shows the caveat. For internal screening, not a utility study.
+                Diligence view — Power, Risk, Combined, the energy model,
+                compare, and print/CSV. Model reliability varies by region;
+                each panel shows the caveat. For internal screening, not a
+                utility study.
               </>
             ) : hasFullAccess ? (
               <>
-                Screening seat — national catalog ranked by Power. Risk,
-                Combined, compare, print, and CSV sit on the Diligence
-                license.
+                Screening seat — national catalog ranked by Power and Risk.
+                Combined, the energy model, compare, print, and CSV sit on
+                the Diligence license.
               </>
             ) : (
               <>
                 Sample — six sites, Power only. Screening ($3,000/mo) unlocks
-                the catalog for a live hunt; Diligence ($30,000/yr) is the
-                write-down.
+                the catalog and Risk; Diligence ($30,000/yr) adds Combined,
+                the energy model, and the write-down.
               </>
             )}
           </p>
@@ -926,6 +935,7 @@ export default function Explorer() {
                 shown={sorted.length}
                 total={totalCount}
                 canSeeRisk={plan.canSeeRisk}
+                canSeeCombined={plan.canSeeCombined}
                 canExport={plan.canExport}
                 onExportCsv={exportCsv}
               />
@@ -942,6 +952,7 @@ export default function Explorer() {
               onToggleCompare={toggleCompare}
               canCompare={plan.canCompare}
               showRisk={plan.canSeeRisk}
+              showCombined={plan.canSeeCombined}
             />
 
             {selected && !compareOpen && (
@@ -958,6 +969,8 @@ export default function Explorer() {
                   onToggleCollapsed={() => setDetailCollapsed((c) => !c)}
                   onExport={exportPrint}
                   canSeeRisk={plan.canSeeRisk}
+                  canSeeCombined={plan.canSeeCombined}
+                  canSeeEnergy={plan.canSeeEnergy}
                   canExport={plan.canExport}
                   scenario={scenario}
                   onScenarioChange={setScenario}
@@ -987,8 +1000,8 @@ export default function Explorer() {
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
                 Sample of the instrument. Screening is a live hunt on the full
-                catalog; Diligence adds Risk, Combined, compare, print, and
-                CSV.
+                catalog, with Risk. Diligence adds Combined, the energy model,
+                compare, print, and CSV.
               </p>
               <label className="mt-2.5 flex min-w-0 items-center gap-2 text-[11px] text-neutral-500">
                 <span className="shrink-0">Sort by</span>
@@ -1039,6 +1052,8 @@ export default function Explorer() {
                   onToggleCollapsed={() => setDetailCollapsed((c) => !c)}
                   onExport={exportPrint}
                   canSeeRisk={false}
+                  canSeeCombined={false}
+                  canSeeEnergy={false}
                   canExport={false}
                   scenario={scenario}
                   onScenarioChange={setScenario}

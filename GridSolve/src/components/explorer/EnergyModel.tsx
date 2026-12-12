@@ -21,6 +21,7 @@ import {
   writeEnergySearch,
   type EnergyDraft,
 } from "@/lib/energy";
+import { useExplorerAccess } from "@/hooks/useExplorerAccess";
 import EnergyReport from "./EnergyReport";
 import EnergySupplement from "./EnergySupplement";
 import FacilitySchematic from "./FacilitySchematic";
@@ -46,6 +47,7 @@ export default function EnergyModel() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [station, setStation] = useState<ClimateStation | null>(null);
   const [climateStatus, setClimateStatus] = useState<ClimateStatus>("loading");
+  const { ready: accessReady, plan } = useExplorerAccess();
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -132,6 +134,37 @@ export default function EnergyModel() {
   const backHref = siteId
     ? explorerSitePath(siteId, scenario, energy)
     : "/explorer";
+
+  if (!accessReady) {
+    return (
+      <main className="energy-page min-h-dvh bg-[#0a0a0b] text-neutral-200">
+        <SiteNav variant="explorer" />
+        <p className="mx-auto max-w-[88rem] px-5 py-8 text-sm text-neutral-300">Loading.</p>
+      </main>
+    );
+  }
+
+  if (!plan.canSeeEnergy) {
+    return (
+      <main className="energy-page min-h-dvh bg-[#0a0a0b] text-neutral-200">
+        <SiteNav variant="explorer" />
+        <div className="mx-auto max-w-lg px-5 py-10">
+          <h1 className="text-xl font-semibold tracking-tight text-white">Energy model</h1>
+          <p className="mt-3 text-sm leading-relaxed text-neutral-300">
+            IT nameplate, cooling plant, annual energy, and peak request ship
+            with the Diligence license. Screening includes Power and Risk.
+          </p>
+          <Link
+            href="/pricing"
+            className="mt-5 inline-flex rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-4 py-2 text-sm font-medium text-[var(--accent-bright)]"
+          >
+            See plans
+          </Link>
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="energy-page min-h-dvh bg-[#0a0a0b] text-neutral-200">
       <SiteNav variant="explorer" />

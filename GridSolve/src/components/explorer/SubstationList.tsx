@@ -23,6 +23,7 @@ export default function SubstationList({
   onToggleCompare,
   canCompare = true,
   showRisk = true,
+  showCombined = showRisk,
 }: {
   items: ScoredSubstation[];
   hiddenCount: number; // matched rows not rendered (list is capped)
@@ -34,6 +35,7 @@ export default function SubstationList({
   onToggleCompare: (id: string) => void;
   canCompare?: boolean;
   showRisk?: boolean;
+  showCombined?: boolean;
 }) {
   const scoreOf = useExplorerScore();
 
@@ -51,7 +53,7 @@ export default function SubstationList({
         const active = s.id === selectedName;
         // The row dot reflects the COMBINED axis (the default headline read);
         // gray/hollow when there's no combined score for this site.
-        const axisKey: Axis = showRisk ? "combined" : "power";
+        const axisKey: Axis = showCombined ? "combined" : showRisk ? "risk" : "power";
         const axisScore = axisValue(scoreOf(s), axisKey);
         const color =
           axisScore != null
@@ -135,7 +137,12 @@ export default function SubstationList({
                   )}
                 </div>
               </div>
-              <AxisBadges s={s} axisTerciles={axisTerciles} showRisk={showRisk} />
+              <AxisBadges
+                s={s}
+                axisTerciles={axisTerciles}
+                showRisk={showRisk}
+                showCombined={showCombined}
+              />
             </button>
           </div>
         );

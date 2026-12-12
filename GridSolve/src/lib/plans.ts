@@ -5,6 +5,8 @@ export type PlanCapabilities = {
   name: string;
   canSeeFullCatalog: boolean;
   canSeeRisk: boolean;
+  canSeeCombined: boolean;
+  canSeeEnergy: boolean;
   canCompare: boolean;
   canExport: boolean;
 };
@@ -23,6 +25,8 @@ export const PLAN_CAPABILITIES: Record<PlanId, PlanCapabilities> = {
     name: "Sample",
     canSeeFullCatalog: false,
     canSeeRisk: false,
+    canSeeCombined: false,
+    canSeeEnergy: false,
     canCompare: false,
     canExport: false,
   },
@@ -30,7 +34,9 @@ export const PLAN_CAPABILITIES: Record<PlanId, PlanCapabilities> = {
     id: "monthly",
     name: "Screening",
     canSeeFullCatalog: true,
-    canSeeRisk: false,
+    canSeeRisk: true,
+    canSeeCombined: false,
+    canSeeEnergy: false,
     canCompare: false,
     canExport: false,
   },
@@ -39,6 +45,8 @@ export const PLAN_CAPABILITIES: Record<PlanId, PlanCapabilities> = {
     name: "Diligence",
     canSeeFullCatalog: true,
     canSeeRisk: true,
+    canSeeCombined: true,
+    canSeeEnergy: true,
     canCompare: true,
     canExport: true,
   },
@@ -67,12 +75,13 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
   ],
   monthly: [
     "Full national catalog and filters",
-    "Power ranking for a live siting sprint",
-    "No Risk, compare, print, or CSV — you are ranking, not filing",
+    "Power and Risk for a live siting sprint",
+    "No Combined, energy model, compare, print, or CSV — you are ranking, not filing",
   ],
   yearly: [
     "Everything in Screening",
-    "Risk, Combined, and five-site compare",
+    "Combined score and the energy model",
+    "Five-site compare",
     "Printable site reports and CSV of the current filter",
     "Your study cost and in-service date, kept in this browser",
     "Named contact; extra seats by request",
@@ -100,8 +109,16 @@ export const PLAN_COMPARISON: {
     values: { free: "Yes", monthly: "Yes", yearly: "Yes" },
   },
   {
-    label: "Risk + Combined",
+    label: "Risk",
+    values: { free: "—", monthly: "Yes", yearly: "Yes" },
+  },
+  {
+    label: "Combined",
     values: { free: "—", monthly: "—", yearly: "Yes" },
+  },
+  {
+    label: "Energy model",
+    values: { free: "—", monthly: "—", yearly: "IT load, PUE, annual GWh" },
   },
   {
     label: "Compare sites",

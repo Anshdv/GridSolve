@@ -18,8 +18,8 @@ const ORDER: PlanId[] = ["free", "monthly", "yearly"];
 
 const PLAN_BLURB: Record<PlanId, string> = {
   free: `Six of ${datasetStats.total.toLocaleString()} substations. Power only — no write-down.`,
-  monthly: "Full catalog for a live hunt. Rank Power. Do not file it.",
-  yearly: "The license you put in a memo: Risk, Combined, compare, print, CSV.",
+  monthly: "Full catalog for a live hunt. Rank Power and Risk. Do not file it.",
+  yearly: "The license you put in a memo: Combined, energy model, compare, print, CSV.",
 };
 
 export default function PricingPage() {
@@ -215,8 +215,8 @@ export default function PricingPage() {
 
         <p className="mt-12 max-w-[68ch] text-[14px] leading-relaxed text-neutral-400 [text-wrap:pretty]">
           Sample is Screening with the catalog clamped to six sites. Screening
-          is Power-only on purpose: you are ranking, not filing. Diligence is
-          the only plan that surfaces Risk, Combined, compare, print, and CSV
+          ranks Power and Risk while a site is in play. Diligence is the only
+          plan that surfaces Combined, the energy model, compare, print, and CSV
           of the current filter. The price shown is the full fee. Extra seats
           are quoted in writing before you agree — they are not added to an
           invoice you have not seen. Nothing is charged on this page.

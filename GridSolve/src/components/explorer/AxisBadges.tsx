@@ -22,16 +22,20 @@ export function AxisBadges({
   axisTerciles,
   size = "sm",
   showRisk = true,
+  showCombined = showRisk,
 }: {
   s: Substation;
   axisTerciles: Record<Axis, [number, number]>;
   size?: "sm" | "md";
   showRisk?: boolean;
+  showCombined?: boolean;
 }) {
   const scoreOf = useExplorerScore();
   const two = scoreOf(s);
   const pad = size === "md" ? "px-2 py-0.5 text-[11px]" : "px-1.5 py-0.5 text-[10px]";
-  const axes = showRisk ? AXES : (["power"] as Axis[]);
+  const axes = (
+    showCombined ? AXES : showRisk ? (["power", "risk"] as Axis[]) : (["power"] as Axis[])
+  );
   return (
     <div className="flex shrink-0 items-center gap-1">
       {axes.map((a) => {

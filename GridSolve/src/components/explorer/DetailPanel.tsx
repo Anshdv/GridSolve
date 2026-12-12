@@ -67,6 +67,8 @@ export default function DetailPanel({
   onToggleCollapsed,
   onExport,
   canSeeRisk = true,
+  canSeeCombined = false,
+  canSeeEnergy = false,
   canExport = true,
   scenario,
   onScenarioChange,
@@ -87,6 +89,8 @@ export default function DetailPanel({
   onToggleCollapsed: () => void;
   onExport: () => void;
   canSeeRisk?: boolean;
+  canSeeCombined?: boolean;
+  canSeeEnergy?: boolean;
   canExport?: boolean;
   scenario: ScenarioDraft;
   onScenarioChange: (next: ScenarioDraft) => void;
@@ -143,12 +147,21 @@ export default function DetailPanel({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {canSeeEnergy ? (
           <Link
             href={energyPagePath(s.id, scenario, energy)}
             className="rounded border border-white/10 px-2.5 py-1 text-[11px] text-neutral-300 transition-colors hover:border-white/25 hover:text-white"
           >
             Energy
           </Link>
+          ) : (
+          <a
+            href="/pricing"
+            className="rounded border border-white/10 px-2.5 py-1 text-[11px] text-neutral-500 transition-colors hover:border-white/25 hover:text-white"
+          >
+            Energy · diligence
+          </a>
+          )}
           {canExport ? (
           <button
             onClick={onExport}
@@ -182,9 +195,17 @@ export default function DetailPanel({
       {/* Two-axis summary badges up top — the at-a-glance read before the
           separated Power and Risk sections below. */}
       <div className="mt-3 flex items-center gap-2">
-        <AxisBadges s={s} axisTerciles={axisTerciles} size="md" showRisk={canSeeRisk} />
+        <AxisBadges
+          s={s}
+          axisTerciles={axisTerciles}
+          size="md"
+          showRisk={canSeeRisk}
+          showCombined={canSeeCombined}
+        />
         <span className="text-[10px] text-neutral-600">
-          {canSeeRisk ? "Power · Risk · Combined" : "Power"}
+          {["Power", canSeeRisk ? "Risk" : null, canSeeCombined ? "Combined" : null]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </div>
 
@@ -266,7 +287,6 @@ export default function DetailPanel({
           One horizontal bar per hazard, worst on top; "no risk data" when the
           dataset carries no hazard fields. */}
       {canSeeRisk ? (
-      <>
       <Block title="Natural-hazard exposure">
         {two.riskScore != null && hazards.length > 0 ? (
           <>
@@ -309,10 +329,25 @@ export default function DetailPanel({
           </p>
         )}
       </Block>
+      ) : (
+        <Block title="Natural-hazard exposure">
+          <p className="text-[11px] leading-relaxed text-neutral-500">
+            Hazard safety ships with the Screening seat.{" "}
+            <a
+              href="/pricing"
+              className="text-[var(--accent-bright)] underline decoration-dotted"
+            >
+              See plans
+            </a>
+            .
+          </p>
+        </Block>
+      )}
 
       {/* ── COMBINED ────────────────────────────────────────────────────
           The headline visual: where this site sits on Power × Risk. Top-right
           is strong on both. Shows the tradeoff rather than a single verdict. */}
+      {canSeeCombined ? (
       <Block title="Power × risk">
         {two.combined != null ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -340,12 +375,11 @@ export default function DetailPanel({
           </p>
         )}
       </Block>
-      </>
       ) : (
-        <Block title="Risk and combined">
+        <Block title="Power × risk">
           <p className="text-[11px] leading-relaxed text-neutral-500">
-            Hazard safety, Combined score, and the Power × Risk quadrant ship
-            with the Diligence license.{" "}
+            Combined score and the Power × Risk quadrant ship with the
+            Diligence license.{" "}
             <a
               href="/pricing"
               className="text-[var(--accent-bright)] underline decoration-dotted"
@@ -491,6 +525,7 @@ export default function DetailPanel({
       </Section>
 
       <Section title="Energy">
+        {canSeeEnergy ? (
         <Block title="Balance for this load" first>
           <p className="text-[11px] leading-relaxed text-neutral-500">
             Where power from this substation would go for the IT nameplate:
@@ -557,6 +592,21 @@ export default function DetailPanel({
             Open the energy model
           </Link>
         </Block>
+        ) : (
+        <Block title="Balance for this load" first>
+          <p className="text-[11px] leading-relaxed text-neutral-500">
+            The energy model — IT nameplate, plant, annual energy, and peak
+            request — ships with the Diligence license.{" "}
+            <a
+              href="/pricing"
+              className="text-[var(--accent-bright)] underline decoration-dotted"
+            >
+              See plans
+            </a>
+            .
+          </p>
+        </Block>
+        )}
       </Section>
 
       <Section title="Connection">

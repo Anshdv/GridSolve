@@ -98,7 +98,7 @@ export const pageMetadata = {
   pricing: {
     title: "Pricing — Sample, Screening, and Diligence License",
     description:
-      "GridSolve commercial access: a six-site sample, a $3,000/month screening seat for a live siting sprint, and a $30,000/year diligence license with Risk, Combined, compare, print, and CSV.",
+      "GridSolve commercial access: a six-site sample, a $3,000/month screening seat with Power and Risk, and a $30,000/year diligence license with Combined, the energy model, compare, print, and CSV.",
     alternates: { canonical: "/pricing" },
   },
 } as const;
