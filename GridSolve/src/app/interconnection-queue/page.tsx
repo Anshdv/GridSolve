@@ -57,12 +57,12 @@ export default function QueuePage() {
               </span>{" "}
               that rate leaves in the active queue.
             </p>
-            <dl className="mt-12 grid max-w-3xl grid-cols-3 gap-6 border-t border-white/10 pt-8">
+            <dl className="mt-12 grid max-w-3xl grid-cols-3 gap-4 border-t border-white/10 pt-8 sm:gap-6">
               <div>
                 <dt className="font-tele text-[11px] uppercase tracking-[0.14em] text-neutral-500">
                   Withdrawal
                 </dt>
-                <dd className="mt-2 font-display text-3xl font-semibold tracking-tight text-[var(--withdraw)] md:text-4xl">
+                <dd className="mt-2 font-display text-2xl font-semibold tracking-tight text-[var(--withdraw)] sm:text-3xl md:text-4xl">
                   {withdrawalPct}%
                 </dd>
               </div>
@@ -70,7 +70,7 @@ export default function QueuePage() {
                 <dt className="font-tele text-[11px] uppercase tracking-[0.14em] text-neutral-500">
                   Substations
                 </dt>
-                <dd className="mt-2 font-display text-3xl font-semibold tracking-tight text-white md:text-4xl">
+                <dd className="mt-2 font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl md:text-4xl">
                   {datasetStats.total.toLocaleString()}
                 </dd>
               </div>
@@ -78,7 +78,7 @@ export default function QueuePage() {
                 <dt className="font-tele text-[11px] uppercase tracking-[0.14em] text-neutral-500">
                   Regions
                 </dt>
-                <dd className="mt-2 font-display text-3xl font-semibold tracking-tight text-[var(--accent-bright)] md:text-4xl">
+                <dd className="mt-2 font-display text-2xl font-semibold tracking-tight text-[var(--accent-bright)] sm:text-3xl md:text-4xl">
                   {datasetStats.regions}
                 </dd>
               </div>

@@ -308,7 +308,7 @@ export default function CompareView({
         <div className="flex min-w-0 items-center gap-3">
           <PulseMark canAnimate={canAnimate} />
           <div className="min-w-0">
-            <h2 className="whitespace-nowrap font-display text-[17px] font-semibold tracking-tight text-white">
+            <h2 className="font-display text-[17px] font-semibold tracking-tight text-white">
               Site comparison
             </h2>
             <p className="truncate font-tele text-[11px] text-neutral-500">
@@ -317,7 +317,7 @@ export default function CompareView({
             </p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <GhostButton onClick={onExportCsv}>CSV</GhostButton>
           <GhostButton onClick={onExport}>Export</GhostButton>
           <GhostButton onClick={onClear}>Clear</GhostButton>

@@ -94,7 +94,7 @@ export default function UserMenu({
       <div className={`flex items-center gap-4 ${className}`}>
         <Link
           href="/login"
-          className={`text-[13px] transition-colors hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white ${
+          className={`inline-flex min-h-11 items-center text-[15px] transition-colors hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white lg:min-h-0 lg:text-[13px] ${
             onBand ? "text-white/80" : "text-neutral-400"
           }`}
         >
@@ -102,7 +102,7 @@ export default function UserMenu({
         </Link>
         <Link
           href="/signup"
-          className={`text-[13px] transition-colors hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white ${
+          className={`inline-flex min-h-11 items-center text-[15px] transition-colors hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white lg:min-h-0 lg:text-[13px] ${
             onBand ? "text-white/80" : "text-neutral-200"
           }`}
         >
@@ -120,14 +120,14 @@ export default function UserMenu({
         </p>
         <Link
           href="/account/security"
-          className="block py-2.5 text-[15px] text-neutral-200 transition-colors hover:text-white"
+          className="flex min-h-11 items-center text-[15px] text-neutral-200 transition-colors hover:text-white"
         >
           Security
         </Link>
         <button
           onClick={signOut}
           disabled={signingOut}
-          className="block py-2.5 text-left text-[15px] text-neutral-400 transition-colors hover:text-white disabled:opacity-60"
+          className="flex min-h-11 items-center text-left text-[15px] text-neutral-400 transition-colors hover:text-white disabled:opacity-60"
         >
           {signingOut ? "Signing out…" : "Sign out"}
         </button>

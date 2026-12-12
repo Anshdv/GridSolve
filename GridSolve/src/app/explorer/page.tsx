@@ -215,6 +215,7 @@ export default function Explorer() {
   const [scored, setScored] = useState<ScoredSubstation[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedName, setSelectedName] = useState<string | null>(null);
+  const [phonePane, setPhonePane] = useState<"map" | "list" | "site">("map");
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [sortKey, setSortKey] = useState<SortKey>("power");
   // Which axis colors the map + drives its legend: Power | Risk | Combined.
@@ -264,6 +265,13 @@ export default function Explorer() {
       setCompareOpen(false);
     }
   }, [plan.canSeeRisk, plan.canSeeCombined, plan.canCompare, axis, sortKey]);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      mapRef.current?.resize();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [phonePane]);
 
   useEffect(() => {
     let cancelled = false;
@@ -534,6 +542,7 @@ export default function Explorer() {
 
   function select(s: ScoredSubstation) {
     setSelectedName(s.id);
+    setPhonePane("site");
     if (s.mapped) {
       mapRef.current?.flyTo({
         center: [s.lng as number, s.lat as number],
@@ -639,7 +648,8 @@ export default function Explorer() {
       <SiteNav variant="explorer" />
       <div
         ref={splitRef}
-        className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row"
+        data-phone-pane={phonePane}
+        className="explorer-split relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row"
         style={
           {
             "--panel-w": `${panelPct}%`,
@@ -649,7 +659,7 @@ export default function Explorer() {
       >
       {/* Map */}
       <div
-        className="no-print relative h-[45%] min-h-0 w-full overflow-hidden md:h-full md:w-[var(--map-w)]"
+        className="explorer-map no-print relative h-full min-h-0 w-full flex-1 overflow-hidden md:h-full md:w-[var(--map-w)] md:flex-none"
         role="region"
         aria-label="Substation map"
       >
@@ -742,7 +752,7 @@ export default function Explorer() {
               const locked =
                 (a === "risk" && !plan.canSeeRisk) ||
                 (a === "combined" && !plan.canSeeCombined);
-              const lockLabel = a === "combined" ? "diligence" : "screening";
+              const lockLabel = "screening";
               return (
                 <button
                   key={a}
@@ -755,7 +765,7 @@ export default function Explorer() {
                     setSortKey(a);
                   }}
                   aria-pressed={axis === a}
-                  title={locked ? (a === "combined" ? "Diligence license" : "Screening seat") : undefined}
+                  title={locked ? "Screening seat" : undefined}
                   className={`rounded px-2.5 py-1 font-medium transition-colors ${
                     axis === a
                       ? "bg-white/15 text-white"
@@ -765,7 +775,7 @@ export default function Explorer() {
                   }`}
                 >
                   {AXIS_LABEL[a]}
-                  {locked ? ` · ${lockLabel}` : ""}
+                  {locked ? <span className="max-md:sr-only">{` · ${lockLabel}`}</span> : ""}
                 </button>
               );
             })}
@@ -836,7 +846,7 @@ export default function Explorer() {
           )}
         </div>
 
-        <div className="pointer-events-none absolute bottom-4 left-4 max-w-[15rem] rounded-md border border-white/10 bg-[#0a0a0b]/85 px-3 py-2 text-[11px] leading-relaxed text-neutral-400 backdrop-blur">
+        <div className="explorer-coord-note pointer-events-none absolute bottom-4 left-4 max-w-[15rem] rounded-md border border-white/10 bg-[#0a0a0b]/85 px-3 py-2 text-[11px] leading-relaxed text-neutral-400 backdrop-blur">
           {datasetStats.exactCoords.toLocaleString()} of{" "}
           {datasetStats.total.toLocaleString()} substations have verified
           coordinates. The rest are placed{" "}
@@ -860,8 +870,8 @@ export default function Explorer() {
       </div>
 
       {/* List + filters + detail */}
-      <div className="flex h-[55%] min-h-0 w-full flex-col overflow-hidden border-t border-white/5 md:h-full md:w-[var(--panel-w)] md:border-l-0 md:border-t-0">
-        <div className="border-b border-white/5 px-5 py-4">
+      <div className="explorer-panel flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden border-t border-white/5 md:h-full md:w-[var(--panel-w)] md:flex-none md:border-l-0 md:border-t-0">
+        <div className="explorer-intro border-b border-white/5 px-5 py-4">
           <div className="flex items-baseline justify-between gap-3">
             <h1 className="text-sm font-semibold tracking-tight text-white">
               U.S. interconnection substations
@@ -871,7 +881,7 @@ export default function Explorer() {
             </span>
           </div>
           <p className="mt-1.5 text-xs leading-relaxed text-neutral-500">
-            {hasFullAccess && plan.canSeeEnergy ? (
+            {hasFullAccess && plan.canExport ? (
               <>
                 Diligence view — Power, Risk, Combined, the energy model,
                 compare, and print/CSV. Model reliability varies by region;
@@ -880,15 +890,15 @@ export default function Explorer() {
               </>
             ) : hasFullAccess ? (
               <>
-                Screening seat — national catalog ranked by Power and Risk.
-                Combined, the energy model, compare, print, and CSV sit on
-                the Diligence license.
+                Screening seat — national catalog with Power, Risk, Combined,
+                and the energy model. Compare, print, and CSV sit on the
+                Diligence license.
               </>
             ) : (
               <>
                 Sample — six sites, Power only. Screening ($3,000/mo) unlocks
-                the catalog and Risk; Diligence ($30,000/yr) adds Combined,
-                the energy model, and the write-down.
+                the catalog, Risk, Combined, and the energy model. Diligence
+                ($30,000/yr) is compare, print, and CSV.
               </>
             )}
           </p>
@@ -924,7 +934,7 @@ export default function Explorer() {
           </div>
         ) : hasFullAccess ? (
           <>
-            <div className="no-print">
+            <div className="explorer-filters no-print">
               <FilterBar
                 availableRegions={availableRegions}
                 availableStates={availableStates}
@@ -941,6 +951,7 @@ export default function Explorer() {
               />
             </div>
 
+            <div className="explorer-list flex min-h-0 flex-1 flex-col">
             <SubstationList
               items={visibleRows}
               hiddenCount={sorted.length - visibleRows.length}
@@ -954,13 +965,21 @@ export default function Explorer() {
               showRisk={plan.canSeeRisk}
               showCombined={plan.canSeeCombined}
             />
+            </div>
 
             {selected && !compareOpen && (
               <div
-                className={`min-h-0 overflow-y-auto overscroll-contain ${
-                  detailCollapsed ? "" : "max-h-[46%]"
+                className={`explorer-detail min-h-0 overflow-y-auto overscroll-contain max-md:max-h-none max-md:flex-1 ${
+                  detailCollapsed ? "" : "max-h-[46%] md:max-h-[46%]"
                 }`}
               >
+                <button
+                  type="button"
+                  className="no-print w-full border-b border-white/10 px-5 py-3 text-left text-[13px] text-neutral-300 md:hidden"
+                  onClick={() => setPhonePane("list")}
+                >
+                  Back to list
+                </button>
                 <DetailPanel
                   s={selected}
                   terciles={terciles}
@@ -994,14 +1013,14 @@ export default function Explorer() {
           </>
         ) : (
           <>
-            <div className="no-print border-b border-white/5 px-5 py-2.5">
+            <div className="explorer-filters no-print border-b border-white/5 px-5 py-2.5">
               <p className="font-tele text-[11px] uppercase tracking-[0.14em] text-[var(--accent-bright)]">
                 Preview · Power · six sites
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
                 Sample of the instrument. Screening is a live hunt on the full
-                catalog, with Risk. Diligence adds Combined, the energy model,
-                compare, print, and CSV.
+                catalog, with Risk, Combined, and the energy model. Diligence
+                adds compare, print, and CSV.
               </p>
               <label className="mt-2.5 flex min-w-0 items-center gap-2 text-[11px] text-neutral-500">
                 <span className="shrink-0">Sort by</span>
@@ -1012,7 +1031,7 @@ export default function Explorer() {
                     setSortKey(next);
                     if (next === "power") setAxis("power");
                   }}
-                  className="w-full cursor-pointer rounded border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[11px] text-neutral-200 outline-none transition-colors hover:border-white/20 focus:border-blue-500/60"
+                  className="min-h-11 w-full cursor-pointer rounded border border-white/10 bg-white/[0.03] px-2 py-1.5 text-base text-neutral-200 outline-none transition-colors hover:border-white/20 focus:border-blue-500/60 md:min-h-0 md:text-[11px]"
                 >
                   {SORT_OPTIONS.filter(
                     (o) => o.key !== "risk" && o.key !== "combined"
@@ -1025,6 +1044,7 @@ export default function Explorer() {
               </label>
             </div>
 
+            <div className="explorer-list flex min-h-0 flex-1 flex-col">
             <SubstationList
               items={teaserSorted}
               hiddenCount={0}
@@ -1037,13 +1057,21 @@ export default function Explorer() {
               canCompare={false}
               showRisk={false}
             />
+            </div>
 
             {teaserSelected && !compareOpen && (
               <div
-                className={`min-h-0 overflow-y-auto overscroll-contain ${
+                className={`explorer-detail min-h-0 overflow-y-auto overscroll-contain max-md:max-h-none max-md:flex-1 ${
                   detailCollapsed ? "" : "max-h-[46%]"
                 }`}
               >
+                <button
+                  type="button"
+                  className="no-print w-full border-b border-white/10 px-5 py-3 text-left text-[13px] text-neutral-300 md:hidden"
+                  onClick={() => setPhonePane("list")}
+                >
+                  Back to list
+                </button>
                 <DetailPanel
                   s={teaserSelected}
                   terciles={terciles}
@@ -1075,14 +1103,46 @@ export default function Explorer() {
               </div>
             )}
 
+            <div className="explorer-teaser">
             <TeaserContact
               previewCount={teaserSubstations.length}
               total={totalCount}
             />
+            </div>
           </>
         )}
       </div>
       </div>
+
+      <nav
+        aria-label="Explorer sections"
+        className="no-print grid shrink-0 grid-cols-3 border-t border-white/10 bg-[#0c0e12] pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        {(
+          [
+            ["map", "Map"],
+            ["list", "List"],
+            ["site", "Site"],
+          ] as const
+        ).map(([id, label]) => {
+          const disabled = id === "site" && !selectedName;
+          const active = phonePane === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              disabled={disabled}
+              aria-current={active ? "page" : undefined}
+              onClick={() => setPhonePane(id)}
+              className={`min-h-12 text-[13px] font-medium ${
+                active ? "text-white" : "text-neutral-500"
+              } disabled:text-neutral-700`}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </nav>
 
       {plan.canCompare && compareOpen && compareItems.length >= 2 && (
         <CompareView

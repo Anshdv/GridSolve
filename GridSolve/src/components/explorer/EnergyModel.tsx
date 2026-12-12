@@ -152,7 +152,7 @@ export default function EnergyModel() {
           <h1 className="text-xl font-semibold tracking-tight text-white">Energy model</h1>
           <p className="mt-3 text-sm leading-relaxed text-neutral-300">
             IT nameplate, cooling plant, annual energy, and peak request ship
-            with the Diligence license. Screening includes Power and Risk.
+            with the Screening seat.
           </p>
           <Link
             href="/pricing"
@@ -211,7 +211,7 @@ export default function EnergyModel() {
                         setCustomIt("");
                         setEnergy({ ...energy, itMw: String(mw) });
                       }}
-                      className={`rounded border px-2.5 py-1 font-tele text-[12px] tabular-nums ${
+                      className={`min-h-11 rounded border px-3 py-2 font-tele text-[13px] tabular-nums md:min-h-0 md:px-2.5 md:py-1 md:text-[12px] ${
                         selected
                           ? "border-blue-500/60 text-white"
                           : "border-white/10 text-neutral-400 hover:border-white/25 hover:text-neutral-100"
@@ -232,7 +232,7 @@ export default function EnergyModel() {
                       setCustomIt(next);
                       setEnergy({ ...energy, itMw: next });
                     }}
-                    className={`${inputClass} w-28`}
+                    className={`${inputClass} w-32 text-base md:w-28 md:text-sm`}
                   />
                 </label>
               </div>

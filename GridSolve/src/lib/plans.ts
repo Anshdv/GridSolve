@@ -35,8 +35,8 @@ export const PLAN_CAPABILITIES: Record<PlanId, PlanCapabilities> = {
     name: "Screening",
     canSeeFullCatalog: true,
     canSeeRisk: true,
-    canSeeCombined: false,
-    canSeeEnergy: false,
+    canSeeCombined: true,
+    canSeeEnergy: true,
     canCompare: false,
     canExport: false,
   },
@@ -75,12 +75,11 @@ export const PLAN_FEATURES: Record<PlanId, string[]> = {
   ],
   monthly: [
     "Full national catalog and filters",
-    "Power and Risk for a live siting sprint",
-    "No Combined, energy model, compare, print, or CSV — you are ranking, not filing",
+    "Power, Risk, Combined, and the energy model",
+    "No compare, print, or CSV — you are ranking, not filing",
   ],
   yearly: [
     "Everything in Screening",
-    "Combined score and the energy model",
     "Five-site compare",
     "Printable site reports and CSV of the current filter",
     "Your study cost and in-service date, kept in this browser",
@@ -114,15 +113,19 @@ export const PLAN_COMPARISON: {
   },
   {
     label: "Combined",
-    values: { free: "—", monthly: "—", yearly: "Yes" },
+    values: { free: "—", monthly: "Yes", yearly: "Yes" },
   },
   {
     label: "Energy model",
-    values: { free: "—", monthly: "—", yearly: "IT load, PUE, annual GWh" },
+    values: {
+      free: "—",
+      monthly: "IT load, PUE, annual GWh",
+      yearly: "IT load, PUE, annual GWh",
+    },
   },
   {
     label: "Compare sites",
-    values: { free: "—", monthly: "—", yearly: "Up to 4" },
+    values: { free: "—", monthly: "—", yearly: "Up to 5" },
   },
   {
     label: "Print / CSV",

@@ -17,7 +17,7 @@ export const Field = forwardRef<
       <input
         ref={ref}
         id={id}
-        className={`w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-sm text-white outline-none transition-colors placeholder:text-neutral-400 hover:border-white/20 focus:border-[var(--accent)]/70 disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+        className={`min-h-11 w-full rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5 text-base text-white outline-none transition-colors placeholder:text-neutral-400 hover:border-white/20 focus:border-[var(--accent)]/70 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm ${className}`}
         {...props}
       />
     </label>
@@ -33,7 +33,7 @@ export function SubmitButton({
     <button
       type="submit"
       disabled={loading || props.disabled}
-      className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-medium text-white shadow-[0_8px_30px_-8px_rgba(61,123,255,0.6)] transition-colors hover:bg-[var(--accent-bright)] disabled:cursor-not-allowed disabled:opacity-60"
+      className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2.5 text-sm font-medium text-white shadow-[0_8px_30px_-8px_rgba(61,123,255,0.6)] transition-colors hover:bg-[var(--accent-bright)] disabled:cursor-not-allowed disabled:opacity-60"
       {...props}
     >
       {loading && <Spinner />}

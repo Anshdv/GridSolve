@@ -159,7 +159,7 @@ export default function DetailPanel({
             href="/pricing"
             className="rounded border border-white/10 px-2.5 py-1 text-[11px] text-neutral-500 transition-colors hover:border-white/25 hover:text-white"
           >
-            Energy · diligence
+            Energy · screening
           </a>
           )}
           {canExport ? (
@@ -379,7 +379,7 @@ export default function DetailPanel({
         <Block title="Power × risk">
           <p className="text-[11px] leading-relaxed text-neutral-500">
             Combined score and the Power × Risk quadrant ship with the
-            Diligence license.{" "}
+            Screening seat.{" "}
             <a
               href="/pricing"
               className="text-[var(--accent-bright)] underline decoration-dotted"
@@ -596,7 +596,7 @@ export default function DetailPanel({
         <Block title="Balance for this load" first>
           <p className="text-[11px] leading-relaxed text-neutral-500">
             The energy model — IT nameplate, plant, annual energy, and peak
-            request — ships with the Diligence license.{" "}
+            request — ships with the Screening seat.{" "}
             <a
               href="/pricing"
               className="text-[var(--accent-bright)] underline decoration-dotted"

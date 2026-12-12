@@ -43,7 +43,7 @@ function LinkColumn({
           <li key={href}>
             <Link
               href={href}
-              className="inline-flex py-1.5 text-[13px] leading-snug text-neutral-300 transition-colors duration-150 hover:text-white"
+              className="inline-flex min-h-11 items-center py-1.5 text-[13px] leading-snug text-neutral-300 transition-colors duration-150 hover:text-white md:min-h-0"
             >
               {label}
             </Link>

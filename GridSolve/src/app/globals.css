@@ -132,6 +132,25 @@ body {
   color: #ffffff;
 }
 
+/* Phone explorer: one full-height surface at a time. Desktop keeps the split. */
+@media (max-width: 767px) {
+  .explorer-split[data-phone-pane="map"] .explorer-panel,
+  .explorer-split[data-phone-pane="list"] .explorer-map,
+  .explorer-split[data-phone-pane="site"] .explorer-map,
+  .explorer-split[data-phone-pane="list"] .explorer-detail,
+  .explorer-split[data-phone-pane="site"] .explorer-intro,
+  .explorer-split[data-phone-pane="site"] .explorer-filters,
+  .explorer-split[data-phone-pane="site"] .explorer-list,
+  .explorer-split[data-phone-pane="map"] .explorer-coord-note,
+  .explorer-split[data-phone-pane="site"] .explorer-teaser {
+    display: none;
+  }
+  .explorer-split[data-phone-pane="site"] .explorer-detail {
+    max-height: none;
+    flex: 1 1 auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

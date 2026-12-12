@@ -48,7 +48,7 @@ export const SORT_OPTIONS: { key: SortKey; label: string }[] = [
 ];
 
 const selectClass =
-  "cursor-pointer rounded border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[11px] text-neutral-200 outline-none transition-colors hover:border-white/20 focus:border-blue-500/60";
+  "min-h-11 cursor-pointer rounded border border-white/10 bg-white/[0.03] px-2 py-1.5 text-base text-neutral-200 outline-none transition-colors hover:border-white/20 focus:border-blue-500/60 md:min-h-0 md:text-[11px]";
 
 export default function FilterBar({
   availableRegions,
@@ -95,11 +95,11 @@ export default function FilterBar({
         value={filters.search}
         onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
         placeholder="Search by name or county…"
-        className="w-full rounded border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-neutral-200 outline-none transition-colors placeholder:text-neutral-400 hover:border-white/20 focus:border-blue-500/60"
+        className="min-h-11 w-full rounded border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-base text-neutral-200 outline-none transition-colors placeholder:text-neutral-400 hover:border-white/20 focus:border-blue-500/60 md:min-h-0 md:text-xs"
       />
 
       {/* Region multi-select chips */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="-mx-5 flex items-center gap-1.5 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
         <span className="mr-1 text-[11px] text-neutral-500">Region</span>
         {availableRegions.map((r) => {
           const active = filters.regions.includes(r);
@@ -114,7 +114,7 @@ export default function FilterBar({
                   ? `${r} concordance ${v.concordance.toFixed(3)} · ${t?.label}`
                   : r
               }
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`shrink-0 rounded-full border px-3 py-2 text-[12px] font-medium transition-colors md:px-2.5 md:py-1 md:text-[11px] ${
                 active
                   ? "border-blue-500/50 bg-blue-500/15 text-blue-300"
                   : "border-white/10 text-neutral-400 hover:border-white/25 hover:text-white"
