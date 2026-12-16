@@ -314,7 +314,7 @@ export default function EnergyModel() {
                       </button>
                     </div>
                     <div className="overflow-x-auto">
-                      <FacilitySchematic key={`${view}-${flows.architecture}`} flows={flows} view={view} />
+                      <FacilitySchematic flows={flows} view={view} />
                     </div>
                   </div>
                 }
