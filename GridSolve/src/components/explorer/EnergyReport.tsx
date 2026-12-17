@@ -61,6 +61,7 @@ export default function EnergyReport({
   scores,
   diagram,
   children,
+  canPrint = false,
 }: {
   site: Substation;
   station: ClimateStation | null;
@@ -72,6 +73,8 @@ export default function EnergyReport({
   scores: { site: string; power: string; risk: string; combined: string };
   diagram?: ReactNode;
   children?: ReactNode;
+  /** Diligence only. Screening can read the model; it cannot print the brief. */
+  canPrint?: boolean;
 }) {
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -292,6 +295,7 @@ export default function EnergyReport({
         </section>
 
         <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-white/10 py-4">
+          {canPrint ? (
           <button
             type="button"
             onClick={() => window.print()}
@@ -299,6 +303,14 @@ export default function EnergyReport({
           >
             Print site brief
           </button>
+          ) : (
+          <a
+            href="/pricing"
+            className="rounded border border-white/10 px-2.5 py-1 text-[11px] text-neutral-500 hover:border-white/25 hover:text-white"
+          >
+            Print · diligence
+          </a>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -324,7 +336,7 @@ export default function EnergyReport({
         </p>
       </div>
 
-      <article className="print-report bg-white p-8 text-black">
+      {canPrint && <article className="print-report bg-white p-8 text-black">
         <p className="text-xs uppercase tracking-wide">GridSolve site brief · estimate</p>
         <h1 className="mt-2 text-2xl font-bold">{site.name}</h1>
         <p className="text-sm">
@@ -362,7 +374,7 @@ export default function EnergyReport({
         <p className="mt-2 text-sm">{FEMA_DISCLAIMER}</p>
         <p className="mt-2 text-xs">{ELECTRICITY_SOURCE}</p>
         <p className="mt-1 text-xs">{EMISSIONS_SOURCE}</p>
-      </article>
+      </article>}
     </>
   );
 }

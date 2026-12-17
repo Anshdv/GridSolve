@@ -17,8 +17,8 @@ import {
 const ORDER: PlanId[] = ["free", "monthly", "yearly"];
 
 const PLAN_BLURB: Record<PlanId, string> = {
-  free: `Six of ${datasetStats.total.toLocaleString()} substations. Power only — no write-down.`,
-  monthly: "Full catalog for a live hunt. Power, Risk, Combined, and the energy model.",
+  free: `Six of ${datasetStats.total.toLocaleString()} substations. Power, queue, and a load check — no Risk, energy model, or export.`,
+  monthly: "Full catalog for a live hunt. Power, Risk, Combined, and the energy model on screen.",
   yearly: "The license you put in a memo: compare, print, CSV.",
 };
 
@@ -214,10 +214,14 @@ export default function PricingPage() {
         </div>
 
         <p className="mt-12 max-w-[68ch] text-[14px] leading-relaxed text-neutral-400 [text-wrap:pretty]">
-          Sample is Screening with the catalog clamped to six sites. Screening
-          includes Power, Risk, Combined, and the energy model. Diligence is
-          the only plan that surfaces compare, print, and CSV
-          of the current filter. The price shown is the full fee. Extra seats
+          Sample is six substations: Power, the queue, timing, historical
+          connection cost, and a load check. It does not include Risk,
+          Combined, or the energy model. Screening adds the full catalog,
+          those scores, and the energy model on screen — peak request, fit,
+          plant, and annual energy — without compare, print, CSV, or a study
+          file. Diligence is the only plan that prints the site brief, exports
+          the filtered CSV, compares up to five sites, and keeps your study
+          file for this browser session. The price shown is the full fee. Extra seats
           are quoted in writing before you agree — they are not added to an
           invoice you have not seen. Nothing is charged on this page.
         </p>

@@ -69,20 +69,22 @@ export const PLAN_PRICING = {
 
 export const PLAN_FEATURES: Record<PlanId, string[]> = {
   free: [
-    "Six substations, coast to coast",
-    "Power score only — no write-down",
-    "Enough to judge the model, not a hunt",
+    "Six substations in different regions",
+    "Power score, queue, timing, historical $/kW, and the region caveat",
+    "A load check against the adjusted queue",
+    "No Risk, Combined, energy model, compare, or export",
   ],
   monthly: [
     "Full national catalog and filters",
-    "Power, Risk, Combined, and the energy model",
-    "No compare, print, or CSV — you are ranking, not filing",
+    "Power, Risk, and Combined",
+    "Energy model on screen: peak request, fit, plant, annual energy",
+    "No compare, print, CSV, or study file",
   ],
   yearly: [
     "Everything in Screening",
-    "Five-site compare",
-    "Printable site reports and CSV of the current filter",
-    "Your study cost and in-service date, kept in this browser",
+    "Compare up to five sites",
+    "Print the site brief and export the filtered CSV",
+    "Your study cost and in-service date, for this browser session",
     "Named contact; extra seats by request",
   ],
 };
@@ -116,11 +118,15 @@ export const PLAN_COMPARISON: {
     values: { free: "—", monthly: "Yes", yearly: "Yes" },
   },
   {
+    label: "Load vs queue",
+    values: { free: "On the six sites", monthly: "Yes", yearly: "Yes" },
+  },
+  {
     label: "Energy model",
     values: {
       free: "—",
-      monthly: "IT load, PUE, annual GWh",
-      yearly: "IT load, PUE, annual GWh",
+      monthly: "On screen: peak MW, fit, plant, GWh",
+      yearly: "Same, plus a printable brief",
     },
   },
   {
@@ -133,7 +139,7 @@ export const PLAN_COMPARISON: {
   },
   {
     label: "Your study file",
-    values: { free: "—", monthly: "—", yearly: "CSV, this browser only" },
+    values: { free: "—", monthly: "—", yearly: "CSV, this session only" },
   },
   {
     label: "License",

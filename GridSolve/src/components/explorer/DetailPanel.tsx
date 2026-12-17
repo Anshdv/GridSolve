@@ -668,8 +668,7 @@ export default function DetailPanel({
         </>
       )}
 
-      {/* Printable version — hidden on screen, shown only in @media print.
-          Always rendered regardless of collapsed state. */}
+      {canExport && (
       <div className="print-report bg-white p-8 text-black">
         <PrintHeader />
         <h1 className="mt-6 text-2xl font-bold">{s.name}</h1>
@@ -787,6 +786,7 @@ export default function DetailPanel({
 
         <PrintFooter />
       </div>
+      )}
     </div>
   );
 }

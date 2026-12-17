@@ -14,8 +14,9 @@ export default function TeaserContact({
       <p className="text-xs leading-relaxed text-neutral-400">
         Previewing <span className="text-neutral-200">{previewCount}</span> of{" "}
         <span className="text-neutral-200">{total.toLocaleString()}</span>{" "}
-        substations — Power only. Screening unlocks the catalog, Risk,
-        Combined, and the energy model. Diligence adds compare, print, and CSV.
+        substations — Power, queue, and a load check. Screening unlocks the
+        catalog, Risk, Combined, and the energy model. Diligence adds compare,
+        print, CSV, and a study file.
       </p>
       <Link
         href="/pricing"

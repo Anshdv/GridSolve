@@ -891,14 +891,15 @@ export default function Explorer() {
             ) : hasFullAccess ? (
               <>
                 Screening seat — national catalog with Power, Risk, Combined,
-                and the energy model. Compare, print, and CSV sit on the
-                Diligence license.
+                and the energy model. Compare, print, CSV, and a study file sit
+                on the Diligence license.
               </>
             ) : (
               <>
-                Sample — six sites, Power only. Screening ($3,000/mo) unlocks
-                the catalog, Risk, Combined, and the energy model. Diligence
-                ($30,000/yr) is compare, print, and CSV.
+                Sample — six sites: Power, queue, and a load check. Screening
+                ($3,000/mo) unlocks the catalog, Risk, Combined, and the energy
+                model. Diligence ($30,000/yr) is compare, print, CSV, and a
+                study file.
               </>
             )}
           </p>
@@ -1015,12 +1016,12 @@ export default function Explorer() {
           <>
             <div className="explorer-filters no-print border-b border-white/5 px-5 py-2.5">
               <p className="font-tele text-[11px] uppercase tracking-[0.14em] text-[var(--accent-bright)]">
-                Preview · Power · six sites
+                Preview · six sites
               </p>
               <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
                 Sample of the instrument. Screening is a live hunt on the full
                 catalog, with Risk, Combined, and the energy model. Diligence
-                adds compare, print, and CSV.
+                adds compare, print, CSV, and a study file.
               </p>
               <label className="mt-2.5 flex min-w-0 items-center gap-2 text-[11px] text-neutral-500">
                 <span className="shrink-0">Sort by</span>

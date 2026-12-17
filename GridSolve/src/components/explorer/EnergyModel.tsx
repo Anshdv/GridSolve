@@ -301,6 +301,7 @@ export default function EnergyModel() {
                 energy={energy}
                 onEnergyChange={setEnergy}
                 scores={scores}
+                canPrint={plan.canExport}
                 diagram={
                   <div className="mt-10">
                     <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
