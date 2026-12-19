@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# Local tool caches
+.impeccable/
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# TypeScript incremental build info
+*.tsbuildinfo
